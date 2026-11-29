@@ -68,7 +68,7 @@
         {% if not jobs and not sponsored_jobs %}
         <div class="card p-6 sm:p-8{% if sponsored_jobs %} mt-4{% endif %}">
             <h2 class="section-title">No open {{ category.name|lower }} roles right now</h2>
-            <p class="mt-1.5 max-w-xl text-sm text-muted-foreground">Try a broader search or add your preferences in Scout. Preview without an account; your first match email is free. Ongoing alerts require Pro.</p>
+            <p class="mt-1.5 max-w-xl text-sm text-muted-foreground">Try a broader search or add your preferences in Scout. Preview without an account; your matches and weekly picks are free. Daily alerts are part of Pro.</p>
             <div class="mt-5 flex flex-wrap gap-2">
                 <a href="{{ category_scout_url }}" class="btn btn-primary btn-sm" data-track="seo_scout_cta" data-track-category="job_scout_acquisition">Preview a personalized search</a>
                 <a href="{% url 'jobs:job_list' %}" class="btn btn-outline btn-sm">Browse all jobs</a>

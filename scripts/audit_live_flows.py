@@ -51,7 +51,7 @@ with transaction.atomic(), patch.object(email_service, "send_email", return_valu
         check("free_scout_create_and_initial_email_render", response.status_code == 302 and alert is not None and alert.deliveries.exists() and email_transport.called)
         if alert:
             subscription = AssistantSubscription.objects.get(user=user)
-            check("free_scout_once_only", alert.frequency == "once" and not alert.is_active and subscription.free_job_scout_used_at is not None)
+            check("free_scout_weekly", alert.frequency == "weekly" and alert.is_active and subscription.free_job_scout_used_at is not None)
             emails_before = email_transport.call_count
             client.post("/alerts/create/", payload, secure=True)
             check("duplicate_scout_idempotent", JobAlert.objects.filter(user=user).count() == 1 and email_transport.call_count == emails_before)

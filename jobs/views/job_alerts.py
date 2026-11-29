@@ -650,7 +650,7 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
                 pk=_subscription_for(self.request.user).pk
             )
             is_pro = subscription.is_pro_active()
-            frequency = form.instance.frequency if is_pro else JobAlert.Frequency.ONCE
+            frequency = form.instance.frequency if is_pro else JobAlert.Frequency.WEEKLY
             existing = JobAlert.objects.filter(
                 user=self.request.user,
                 intent_text__iexact=form.instance.intent_text,
@@ -668,10 +668,12 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
                 self._submit_result('blocked', reason='active_limit' if is_pro else 'free_credit_used')
                 messages.info(
                     self.request,
-                    "The free plan includes one one-time matching email. Upgrade to Pro for recurring alerts and five active scouts."
+                    "The free plan includes one Scout, which emails your top new matches each Monday. Edit it to change your search, or upgrade to Pro for daily alerts and five scouts."
                     if not is_pro else "You can run up to five active Job Scouts.",
                 )
                 return redirect("jobs:job_alerts")
+            if not is_pro:
+                JobAlert.objects.filter(user=self.request.user, is_active=True).update(is_active=False)
             form.instance.user = self.request.user
             form.instance.frequency = frequency
             if not form.instance.name:
@@ -698,21 +700,18 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
         )
         self._submit_result('created', match_count=len(matches), email_sent=sent)
         scout_funnel.complete_flow(self.request, self.scout_flow)
-        if not is_pro:
-            self.object.is_active = False
-            self.object.save(update_fields=["is_active"])
 
         if matches and sent:
             messages.success(
                 self.request,
-                f"We emailed you {len(matches)} matching job{'s' if len(matches) != 1 else ''}."
+                f"We emailed you {len(matches)} matching job{'s' if len(matches) != 1 else ''}. Each Monday we'll email your top new matches."
                 if not is_pro
                 else f"Your scout is active. We emailed you {len(matches)} matching job{'s' if len(matches) != 1 else ''}.",
             )
         elif matches:
             messages.warning(
                 self.request,
-                "We found matches, but the email could not be sent. You can see them below. Your free one-time Scout is still available."
+                "We found matches, but the email could not be sent. You can see them below. Your free Scout will email new matches each Monday."
                 if not is_pro
                 else "Your scout is active and found matches, but the first email could not be sent. You can see them below.",
             )
@@ -720,7 +719,7 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
             advice = getattr(self.object, "_empty_advice", "")
             messages.info(
                 self.request,
-                f"We did not find a strong current match. {advice} Your free one-time Scout is still available."
+                f"We did not find a strong current match. {advice} Your free Scout will email new matches each Monday."
                 if not is_pro
                 else f"Your scout is active. We will email you when a strong new match appears. {advice}",
             )
@@ -806,8 +805,7 @@ class JobAlertUpdateView(LoginRequiredMixin, UpdateView):
         subscription = _subscription_for(self.request.user)
         is_pro = subscription.is_pro_active()
         if not is_pro:
-            form.instance.frequency = JobAlert.Frequency.ONCE
-            form.instance.is_active = False
+            form.instance.frequency = JobAlert.Frequency.WEEKLY
         response = super().form_valid(form)
         if is_pro and self.object.frequency != JobAlert.Frequency.ONCE:
             self.object.is_active = True
@@ -833,15 +831,17 @@ class JobAlertToggleView(LoginRequiredMixin, View):
     def post(self, request, pk):
         alert = get_object_or_404(JobAlert, pk=pk, user=request.user)
         subscription = _subscription_for(request.user)
-        if not subscription.is_pro_active():
-            messages.info(request, "Recurring Job Scouts are included with Pro.")
-            return redirect("jobs:job_alerts")
+        is_pro = subscription.is_pro_active()
         if not alert.is_active:
-            if JobAlert.objects.filter(user=request.user, is_active=True).count() >= 5:
-                messages.info(request, "Your current plan has reached its active scout limit.")
+            limit = 5 if is_pro else 1
+            if JobAlert.objects.filter(user=request.user, is_active=True).count() >= limit:
+                messages.info(request, "You can run up to five active Job Scouts." if is_pro else
+                              "The free plan runs one Scout at a time. Pause your other Scout first, or upgrade to Pro for five.")
                 return redirect("jobs:job_alerts")
+            if not is_pro:
+                alert.frequency = JobAlert.Frequency.WEEKLY
         alert.is_active = not alert.is_active
-        alert.save(update_fields=["is_active"])
+        alert.save(update_fields=["is_active", "frequency"])
         return redirect("jobs:job_alerts")
 
 

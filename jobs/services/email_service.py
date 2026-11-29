@@ -319,6 +319,7 @@ class EmailService:
             return False
 
         user = alert.user
+        from jobs.models import AssistantSubscription
         from jobs.services.scout_email_identity import scout_email_label, scout_email_schedule
         alert_label = scout_email_label(alert)
         job_count = len(jobs)
@@ -359,7 +360,12 @@ class EmailService:
             "unsubscribe_url": unsubscribe_url,
             "is_initial": is_initial,
             "is_one_time": alert.frequency == alert.Frequency.ONCE,
+            "show_upgrade": not AssistantSubscription.get_or_create_for_user(user).is_pro_active(),
         }
+        if context["show_upgrade"] and alert.frequency == alert.Frequency.WEEKLY:
+            context["schedule_description"] = (
+                "Free weekly picks are on: each Monday we email your top new matches for this search, "
+                "only when there are new ones.")
 
         html = render_to_string("emails/job_alert.html", context)
         text = render_to_string("emails/job_alert.txt", context)

@@ -66,7 +66,7 @@ class CategorySeoEvidenceTests(TestCase):
         self.assertIn('Pakistan, Worldwide', query['intent'][0])
         self.assertIn('entry-level', query['intent'][0])
         self.assertContains(response, 'Preview a personalized search')
-        self.assertContains(response, 'Ongoing alerts require Pro.')
+        self.assertContains(response, 'Daily alerts are part of Pro.')
         self.assertNotContains(response, 'we will email you when one is posted')
 
     def test_populated_category_has_tracked_preview_without_signup_gate(self):
