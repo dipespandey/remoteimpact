@@ -377,10 +377,10 @@ class JobAlertForm(forms.ModelForm):
                 (JobAlert.Frequency.WEEKLY, "Once a week"),
             ]
             self.initial.setdefault("frequency", JobAlert.Frequency.INSTANT)
+            self.fields["frequency"].choices = choices
         else:
-            choices = [(JobAlert.Frequency.ONCE, "One-time matching email")]
-            self.initial["frequency"] = JobAlert.Frequency.ONCE
-        self.fields["frequency"].choices = choices
+            # The free plan's schedule is fixed (weekly), so the view sets it.
+            del self.fields["frequency"]
         base_class = "input"
         for field in self.fields.values():
             field.widget.attrs.update({"class": base_class})

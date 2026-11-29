@@ -2,6 +2,7 @@
 Send job alert emails to users with matching new jobs.
 
 Run daily for daily alerts, and weekly (on Mondays) for weekly alerts.
+Free members get weekly alerts only, capped at their top few new matches.
 Uses Resend for email delivery.
 """
 import logging
@@ -15,6 +16,9 @@ from jobs.models import AssistantSubscription, JobAlert, JobAlertDelivery
 from jobs.services.email_service import email_service
 
 logger = logging.getLogger(__name__)
+
+# Free members keep one weekly Scout with their best few new matches; Pro gets everything, as often as they like.
+FREE_WEEKLY_MATCHES = 3
 
 
 class Command(BaseCommand):
@@ -128,11 +132,11 @@ class Command(BaseCommand):
             wait = timedelta(minutes=4) if alert.frequency == "instant" else timedelta(hours=20)
             if not force and alert.last_sent_at and alert.last_sent_at >= timezone.now() - wait:
                 return "skipped", []
-            subscription = AssistantSubscription.get_or_create_for_user(alert.user)
-            if not subscription.is_pro_active():
+            is_pro = AssistantSubscription.get_or_create_for_user(alert.user).is_pro_active()
+            if not is_pro and alert.frequency != JobAlert.Frequency.WEEKLY:
                 return "skipped", []
 
-            jobs = list(alert.get_matching_jobs()[:10])
+            jobs = list(alert.get_matching_jobs()[:10 if is_pro else FREE_WEEKLY_MATCHES])
             # Defense in depth if a stale candidate list bypasses matcher dedup.
             delivered_ids = set(alert.deliveries.filter(job_id__in=[job.pk for job in jobs])
                                 .values_list("job_id", flat=True))

@@ -900,8 +900,8 @@ class JobScoutFlowTest(TestCase):
             fetch_redirect_response=False,
         )
         self.assertEqual(alert.parsed_preferences, self.preferences)
-        self.assertEqual(alert.frequency, JobAlert.Frequency.ONCE)
-        self.assertFalse(alert.is_active)
+        self.assertEqual(alert.frequency, JobAlert.Frequency.WEEKLY)
+        self.assertTrue(alert.is_active)
         self.assertTrue(JobAlertDelivery.objects.filter(alert=alert, job=self.job).exists())
         self.assertTrue(
             ConsumerFunnelEvent.objects.filter(
@@ -922,7 +922,7 @@ class JobScoutFlowTest(TestCase):
         send_email.assert_called_once()
 
         page = self.client.get(reverse("jobs:job_alerts"))
-        self.assertContains(page, "Your free search is complete")
+        self.assertContains(page, "Your free Scout is watching")
         self.assertNotContains(page, "Create a new scout")
 
     @patch("jobs.views.job_alerts.email_service.send_job_alert", return_value=True)
@@ -982,7 +982,7 @@ class JobScoutFlowTest(TestCase):
         alert = JobAlert.objects.get(user=self.user)
         subscription = AssistantSubscription.get_or_create_for_user(self.user)
         self.assertIsNone(subscription.free_job_scout_used_at)
-        self.assertFalse(alert.is_active)
+        self.assertTrue(alert.is_active)
         self.assertRedirects(
             response,
             f"{reverse('jobs:job_alerts')}?created={alert.pk}",
@@ -999,13 +999,7 @@ class JobScoutFlowTest(TestCase):
         )
 
     def test_recurring_frequencies_are_only_offered_to_pro(self):
-        free_form = JobAlertForm(user=self.user)
-        self.assertEqual(
-            dict(free_form.fields["frequency"].choices),
-            {"once": "One-time matching email"},
-        )
-        self.assertNotIn("instant", dict(free_form.fields["frequency"].choices))
-        self.assertNotIn("daily", dict(free_form.fields["frequency"].choices))
+        self.assertNotIn("frequency", JobAlertForm(user=self.user).fields)
 
         subscription = AssistantSubscription.get_or_create_for_user(self.user)
         subscription.is_subscribed = True
@@ -1015,8 +1009,10 @@ class JobScoutFlowTest(TestCase):
         self.assertIn("instant", dict(pro_form.fields["frequency"].choices))
         self.assertIn("daily", dict(pro_form.fields["frequency"].choices))
 
-    def test_free_user_cannot_forge_a_daily_scout(self):
-        response = self.client.post(
+    @patch("jobs.views.job_alerts.JobScoutService.get_matches", return_value=[])
+    @patch("jobs.views.job_alerts.JobScoutService.parse_intent", return_value={})
+    def test_free_user_cannot_forge_a_daily_scout(self, parse_intent, get_matches):
+        self.client.post(
             reverse("jobs:job_alert_create"),
             {
                 "name": "Forged recurring scout",
@@ -1025,9 +1021,7 @@ class JobScoutFlowTest(TestCase):
             },
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertFormError(response.context["form"], "frequency", "Select a valid choice. daily is not one of the available choices.")
-        self.assertFalse(JobAlert.objects.filter(user=self.user).exists())
+        self.assertEqual(JobAlert.objects.get(user=self.user).frequency, JobAlert.Frequency.WEEKLY)
 
     @patch("jobs.management.commands.send_job_alerts.email_service.send_job_alert")
     def test_scheduler_skips_recurring_alerts_for_free_users(self, send_email):
