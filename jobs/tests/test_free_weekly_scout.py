@@ -40,16 +40,6 @@ class FreeWeeklyScoutTests(TestCase):
             call_command("send_job_alerts", frequency="daily", stdout=StringIO())
         send.assert_not_called()
 
-    @patch("jobs.views.job_alerts.JobScoutService.get_matches", return_value=[])
-    @patch("jobs.views.job_alerts.JobScoutService.parse_intent", return_value={})
-    def test_new_free_scout_replaces_the_active_one(self, parse_intent, get_matches):
-        self.client.force_login(self.user)
-        for brief in ("Remote climate policy roles in Europe", "Remote research roles in global health"):
-            self.client.post(reverse("jobs:job_alert_create"), {"intent_text": brief})
-        active = JobAlert.objects.filter(user=self.user, is_active=True)
-        self.assertEqual([a.intent_text for a in active], ["Remote research roles in global health"])
-        self.assertEqual(active.get().frequency, JobAlert.Frequency.WEEKLY)
-
     def test_free_member_can_turn_an_old_one_time_scout_into_weekly_picks(self):
         old = JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="once", is_active=False)
         other = JobAlert.objects.create(user=self.user, intent_text="Remote data roles", frequency="once", is_active=False)
@@ -60,3 +50,41 @@ class FreeWeeklyScoutTests(TestCase):
         other.refresh_from_db()
         self.assertEqual((old.is_active, old.frequency), (True, JobAlert.Frequency.WEEKLY))
         self.assertFalse(other.is_active)
+
+
+class FreeScoutManageTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="manage", email="manage@example.com", password="x")
+        self.client.force_login(self.user)
+
+    def test_free_member_can_open_and_save_the_edit_page(self):
+        alert = JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="weekly")
+        url = reverse("jobs:job_alert_edit", args=[alert.pk])
+        self.assertEqual(self.client.get(url).status_code, 200)
+        with patch("jobs.views.job_alerts.JobScoutService.parse_intent", return_value={}):
+            response = self.client.post(url, {"name": "Policy", "intent_text": "Remote climate policy roles in Europe or the UK"})
+        self.assertRedirects(response, reverse("jobs:job_alerts"), fetch_redirect_response=False)
+        alert.refresh_from_db()
+        self.assertEqual((alert.intent_text, alert.frequency, alert.is_active),
+                         ("Remote climate policy roles in Europe or the UK", "weekly", True))
+
+    def test_member_who_deleted_their_scout_can_start_a_new_one(self):
+        from django.utils import timezone
+        from jobs.models import AssistantSubscription
+        subscription = AssistantSubscription.get_or_create_for_user(self.user)
+        subscription.free_job_scout_used_at = timezone.now()
+        subscription.save()
+        page = self.client.get(reverse("jobs:job_alerts"))
+        self.assertContains(page, "Find and email my matches")
+        self.assertNotContains(page, "Your free Scout is watching")
+        with patch("jobs.views.job_alerts.JobScoutService.parse_intent", return_value={}), \
+                patch("jobs.views.job_alerts.JobScoutService.get_matches", return_value=[]):
+            self.client.post(reverse("jobs:job_alert_create"), {"intent_text": "Remote climate policy roles in Europe"})
+        self.assertTrue(JobAlert.objects.filter(user=self.user, is_active=True).exists())
+
+    def test_free_member_with_an_active_scout_edits_it_instead_of_adding_another(self):
+        JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="weekly")
+        page = self.client.get(reverse("jobs:job_alerts"))
+        self.assertContains(page, "Your free Scout is watching")
+        self.client.post(reverse("jobs:job_alert_create"), {"intent_text": "Remote research roles in global health"})
+        self.assertEqual(JobAlert.objects.filter(user=self.user).count(), 1)
