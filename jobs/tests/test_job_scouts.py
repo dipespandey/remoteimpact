@@ -945,11 +945,9 @@ class JobScoutFlowTest(TestCase):
 
     @patch("jobs.views.job_alerts.email_service.send_job_alert", return_value=True)
     @patch("jobs.views.job_alerts.JobScoutService.parse_intent")
-    def test_free_plan_is_limited_to_one_one_time_scout(self, parse_intent, send_email):
+    def test_free_plan_is_limited_to_one_active_scout(self, parse_intent, send_email):
         parse_intent.return_value = self.preferences
-        subscription = AssistantSubscription.get_or_create_for_user(self.user)
-        subscription.free_job_scout_used_at = timezone.now()
-        subscription.save(update_fields=["free_job_scout_used_at"])
+        first = JobAlert.objects.create(user=self.user, intent_text="Remote climate roles", frequency="weekly")
 
         self.client.post(
             reverse("jobs:job_alert_create"),
@@ -959,7 +957,7 @@ class JobScoutFlowTest(TestCase):
                 "frequency": "once",
             },
         )
-        self.assertEqual(JobAlert.objects.filter(user=self.user).count(), 0)
+        self.assertEqual(list(JobAlert.objects.filter(user=self.user)), [first])
         send_email.assert_not_called()
 
     @patch("jobs.views.job_alerts.email_service.send_job_alert", return_value=True)

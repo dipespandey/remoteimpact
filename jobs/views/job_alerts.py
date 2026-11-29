@@ -49,6 +49,11 @@ INITIAL_SCOUT_LOOKBACK_DAYS = 30
 SCOUT_CONTACT_VERIFY_MAX_AGE = 7 * 24 * 60 * 60
 
 
+def _has_active_scout(user):
+    """The free plan runs one Scout at a time; a free member with none running may start one."""
+    return JobAlert.objects.filter(user=user, is_active=True).exists()
+
+
 def _subscription_for(user):
     return AssistantSubscription.get_or_create_for_user(user)
 
@@ -195,9 +200,7 @@ class JobAlertListView(LoginRequiredMixin, ListView):
         subscription = _subscription_for(self.request.user)
         context["subscription"] = subscription
         context["is_pro"] = subscription.is_pro_active()
-        context["free_scout_used"] = (
-            not context["is_pro"] and subscription.free_job_scout_used_at is not None
-        )
+        context["free_scout_used"] = not context["is_pro"] and _has_active_scout(self.request.user)
         initial_intent = " ".join(self.request.GET.get("intent", "").split())[:2000].strip()
         landing_source = " ".join(self.request.GET.get("source", "").split())[:80]
         flow = None
@@ -618,7 +621,7 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
         context = super().get_context_data(**kwargs)
         subscription = _subscription_for(self.request.user)
         context['is_pro'] = subscription.is_pro_active()
-        context['free_scout_used'] = not context['is_pro'] and subscription.free_job_scout_used_at is not None
+        context['free_scout_used'] = not context['is_pro'] and _has_active_scout(self.request.user)
         if self.request.method == 'GET' and not context['free_scout_used']:
             intent = ' '.join(self.request.GET.get('intent', '').split())[:2000]
             source = ' '.join(self.request.GET.get('source', '').split())[:80] or 'direct'
@@ -662,7 +665,7 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
                 return redirect(f"{reverse('jobs:job_alerts')}?created={existing.pk}")
             limit_reached = (
                 JobAlert.objects.filter(user=self.request.user, is_active=True).count() >= 5
-                if is_pro else subscription.free_job_scout_used_at is not None
+                if is_pro else _has_active_scout(self.request.user)
             )
             if limit_reached:
                 self._submit_result('blocked', reason='active_limit' if is_pro else 'free_credit_used')
@@ -672,8 +675,6 @@ class JobAlertCreateView(LoginRequiredMixin, CreateView):
                     if not is_pro else "You can run up to five active Job Scouts.",
                 )
                 return redirect("jobs:job_alerts")
-            if not is_pro:
-                JobAlert.objects.filter(user=self.request.user, is_active=True).update(is_active=False)
             form.instance.user = self.request.user
             form.instance.frequency = frequency
             if not form.instance.name:

@@ -61,7 +61,7 @@ class ScoutResultTests(TestCase):
             self.assertNotContains(page, "This Scout returned no strong matches")
             self.assertNotContains(page, "Most current roles like this")
             self.assertNotContains(page, "Keep this exact search running")
-            self.assertEqual(page.context["form"].initial["intent_text"], self.intent)
+            self.assertContains(page, "Your free Scout is watching")
         self.assertEqual(E.objects.filter(event=E.Event.INITIAL_MATCHES_EMPTY).count(), 1)
         self.assertIsNone(AssistantSubscription.objects.get(user=self.user).free_job_scout_used_at)
         self.assertFalse(JobAlertDelivery.objects.exists())
