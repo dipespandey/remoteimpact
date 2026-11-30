@@ -1772,11 +1772,11 @@ class JobAlert(models.Model):
         label = self.name or f"Alert #{self.pk}"
         return f"{self.user.email} - {label} ({self.frequency})"
 
-    def get_matching_jobs(self, since=None):
+    def get_matching_jobs(self, since=None, diagnostics=None):
         """Find jobs matching this alert's criteria since a given date."""
         from jobs.services.job_scout_service import JobScoutService
 
-        return JobScoutService.get_matches(self, since=since)
+        return JobScoutService.get_matches(self, since=since, diagnostics=diagnostics)
 
 
 class JobAlertDelivery(models.Model):
