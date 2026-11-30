@@ -294,6 +294,18 @@ def resolve_workable_account(ref: AtsRef, session: Optional[requests.Session] = 
     return None
 
 
+def check_page(url: str, session: Optional[requests.Session] = None) -> Check:
+    """When the board itself can't answer, the posting's own page still can: a 404 or 410 means it's gone."""
+    session = session or requests.Session()
+    try:
+        resp = _get(session, url, allow_redirects=True)
+    except requests.RequestException as exc:
+        return Check("unknown", reason=f"{type(exc).__name__}: {exc}"[:200])
+    if resp.status_code in (404, 410):
+        return Check("closed", reason="board unavailable and posting page not found")
+    return Check("unknown", reason=f"board unavailable, posting page http {resp.status_code}")
+
+
 def check_posting(ref: AtsRef, session: Optional[requests.Session] = None) -> Check:
     """Ask the ATS about one posting (Workday, SmartRecruiters)."""
     session = session or requests.Session()

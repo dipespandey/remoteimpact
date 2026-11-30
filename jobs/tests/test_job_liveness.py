@@ -108,6 +108,20 @@ class VerifyAtsJobsCommandTests(TestCase):
         self.assertEqual(self.office_job.raw_data["source_verification"]["status"], "not_remote")
         self.assertIn("open=1", output)
 
+    def test_unreachable_board_falls_back_to_the_posting_page(self):
+        gone = make_job(self.org, "gone-role", "https://acme.jobs.personio.de/job/1")
+        live = make_job(self.org, "live-role", "https://acme.jobs.personio.de/job/2")
+        self.board = BoardResult("error", error="HTTPError: 404")
+        pages = {gone.application_url: 404, live.application_url: 200}
+        with mock.patch.object(ats_boards, "_get", side_effect=lambda s, url, **kw: mock.Mock(status_code=pages[url])):
+            self.run_command("--ats", "personio")
+        gone.refresh_from_db()
+        live.refresh_from_db()
+        self.assertFalse(gone.is_active)
+        self.assertEqual(gone.raw_data["source_verification"]["status"], "closed")
+        self.assertTrue(live.is_active)
+        self.assertEqual(live.raw_data["ats_check"]["status"], "unknown")
+
     def test_dry_run_changes_nothing(self):
         self.run_command("--dry-run")
         self.closed_job.refresh_from_db()
