@@ -170,9 +170,16 @@ class Command(BaseCommand):
 
             keys = list(boards)
             fetched = pool.map(lambda key: ats_boards.fetch_board(boards[key][0][1], session()), keys)
+            unanswered = []
             for key, board in zip(keys, fetched):
                 for job, ref in boards[key]:
                     results[job.id] = ats_boards.check_against_board(ref, board)
+                    if board.status != "ok" and results[job.id].status == "unknown":
+                        unanswered.append(job)
+            pages = pool.map(lambda job: ats_boards.check_page(job.application_url, session()), unanswered)
+            for job, check in zip(unanswered, pages):
+                if check.status == "closed":
+                    results[job.id] = check
 
             checks = pool.map(lambda jr: ats_boards.check_posting(jr[1], session()), postings)
             for (job, ref), check in zip(postings, checks):
