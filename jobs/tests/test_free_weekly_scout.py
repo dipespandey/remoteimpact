@@ -40,6 +40,30 @@ class FreeWeeklyScoutTests(TestCase):
             call_command("send_job_alerts", frequency="daily", stdout=StringIO())
         send.assert_not_called()
 
+    @patch.object(JobAlert, "get_matching_jobs")
+    def test_send_retries_when_the_review_ran_out_of_time(self, matches):
+        alert = JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="weekly")
+
+        def first_run_times_out(*args, diagnostics=None, **kwargs):
+            if matches.call_count == 1:
+                diagnostics["review_incomplete"] = True
+                return []
+            return self.jobs
+
+        matches.side_effect = first_run_times_out
+        with patch.object(email_service, "send_email", return_value=True):
+            self.weekly_run()
+        self.assertEqual(matches.call_count, 2)
+        self.assertEqual(alert.deliveries.count(), 3)
+
+    @patch.object(JobAlert, "get_matching_jobs", return_value=[])
+    def test_genuine_no_match_is_not_retried(self, matches):
+        JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="weekly")
+        with patch.object(email_service, "send_email", return_value=True) as send:
+            self.weekly_run()
+        self.assertEqual(matches.call_count, 1)
+        send.assert_not_called()
+
     def test_free_member_can_turn_an_old_one_time_scout_into_weekly_picks(self):
         old = JobAlert.objects.create(user=self.user, intent_text="Remote climate policy roles", frequency="once", is_active=False)
         other = JobAlert.objects.create(user=self.user, intent_text="Remote data roles", frequency="once", is_active=False)

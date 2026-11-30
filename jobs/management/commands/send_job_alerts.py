@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 # Free members keep one weekly Scout with their best few new matches; Pro gets everything, as often as they like.
 FREE_WEEKLY_MATCHES = 3
+REVIEW_ATTEMPTS = 3
 
 
 class Command(BaseCommand):
@@ -136,7 +137,14 @@ class Command(BaseCommand):
             if not is_pro and alert.frequency != JobAlert.Frequency.WEEKLY:
                 return "skipped", []
 
-            jobs = list(alert.get_matching_jobs()[:10 if is_pro else FREE_WEEKLY_MATCHES])
+            # A new or edited brief can spend the whole time budget on uncached eligibility
+            # checks and come back empty and unreviewed. Each attempt warms the cache, as
+            # Scout previews do; a genuine no-match is not retried.
+            for _ in range(REVIEW_ATTEMPTS):
+                diagnostics = {}
+                jobs = list(alert.get_matching_jobs(diagnostics=diagnostics)[:10 if is_pro else FREE_WEEKLY_MATCHES])
+                if jobs or not diagnostics.get("review_incomplete"):
+                    break
             # Defense in depth if a stale candidate list bypasses matcher dedup.
             delivered_ids = set(alert.deliveries.filter(job_id__in=[job.pk for job in jobs])
                                 .values_list("job_id", flat=True))
