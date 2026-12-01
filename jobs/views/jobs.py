@@ -647,7 +647,9 @@ class PostJobView(LoginRequiredMixin, FormView):
 
     def form_valid(self, form):
         job = JobService.create_job(form.cleaned_data, user=self.request.user)
-        from ..models import EmployerFunnelEvent
+        from ..models import EmployerFunnelEvent, UserProfile
+        UserProfile.objects.get_or_create(user=self.request.user,
+                                          defaults={"account_type": UserProfile.AccountType.EMPLOYER})
         from ..services.funnel import record_employer_event
         record_employer_event(EmployerFunnelEvent.Event.JOB_DRAFT_CREATED, user=self.request.user, job=job)
 
