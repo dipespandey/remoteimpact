@@ -22,7 +22,9 @@ class OnboardingService:
             return "jobs:onboarding_select_type"
 
         if profile.account_type == UserProfile.AccountType.EMPLOYER:
-            if not user.organizations.exists():
+            from .employer_access import hiring_jobs
+            # A poster's role already names its organization, which may have no members yet.
+            if not user.organizations.exists() and not hiring_jobs(user).exists():
                 return "jobs:onboarding_employer"
 
         if profile.account_type == UserProfile.AccountType.SEEKER:
