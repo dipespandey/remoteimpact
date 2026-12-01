@@ -202,6 +202,9 @@ def indexnow_key(request):
     return HttpResponse("db25ddbb333d413289a18c8820c32ca4", content_type="text/plain")
 
 
+OFFICIAL_DOMAIN_NOTE = "Remote Impact's only website is remoteimpact.org. Similarly named domains, such as remoteimpact.io, are not affiliated with us."
+
+
 def llms_txt(request):
     """Serve a compact llms.txt v2 navigation file.
 
@@ -238,6 +241,8 @@ def llms_txt(request):
 
     updated = timezone.now().strftime('%Y-%m-%d')
     content = f"""# Remote Impact
+
+> {OFFICIAL_DOMAIN_NOTE}
 
 ## About
 - [About Remote Impact]({site_url}/about/): Mission, ownership, editorial approach, and how the catalogue is maintained.
@@ -289,6 +294,8 @@ def llms_full_txt(request):
     content = f"""# Remote Impact - Full Documentation
 
 > Remote Impact is the job board for builders and strategists driven by social good. We organize source-tracked remote roles in climate, AI safety, biosecurity, public health, and social equity.
+>
+> {OFFICIAL_DOMAIN_NOTE}
 
 ## Site Structure
 
