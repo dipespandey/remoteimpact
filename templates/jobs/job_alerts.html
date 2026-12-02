@@ -38,7 +38,7 @@
             <p class="page-lede">Describe the role you want in your own words. We email you the strongest current matches{% if is_pro %} and keep watching for new ones{% endif %}.</p>
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-3 sm:flex-col sm:items-end sm:gap-2">
-            {% if is_pro %}<span class="badge badge-primary">Pro plan</span>{% else %}<span class="badge badge-outline">Free plan &middot; weekly top 3</span>{% endif %}
+            {% if is_pro %}<span class="badge badge-primary">Pro plan</span><a href="{% url 'jobs:pro_billing_portal' %}" class="text-xs text-muted-foreground hover:text-foreground">Manage billing or cancel</a>{% else %}<span class="badge badge-outline">Free plan &middot; weekly top 3</span>{% endif %}
             <a href="{% url 'jobs:shortlist' %}" class="text-xs text-muted-foreground hover:text-foreground">Your shortlist and applications</a>
         </div>
     </header>
