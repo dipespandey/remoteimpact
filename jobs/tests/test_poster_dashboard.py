@@ -53,3 +53,33 @@ class PosterDashboardTests(EmployerTestBase):
         import_module("jobs.migrations.0091_profile_for_job_posters").give_posters_an_employer_profile(apps, None)
         self.assertEqual(UserProfile.objects.get(user=self.poster).account_type, UserProfile.AccountType.EMPLOYER)
         self.assertEqual(UserProfile.objects.get(user=seeker).account_type, UserProfile.AccountType.SEEKER)
+
+
+class SubscriberAccountTests(EmployerTestBase):
+    """A Scout member with no profile can still reach their account and billing."""
+
+    def setUp(self):
+        super().setUp()
+        from django.utils import timezone
+        from datetime import timedelta
+        from jobs.models import AssistantSubscription
+        self.member = get_user_model().objects.create_user(username="pro", email="pro@example.org", password="x")
+        subscription = AssistantSubscription.get_or_create_for_user(self.member)
+        subscription.is_subscribed = True
+        subscription.stripe_subscription_id = "sub_test"
+        subscription.expires_at = timezone.now() + timedelta(days=20)
+        subscription.save()
+        self.client.force_login(self.member)
+
+    def test_pro_member_without_a_profile_sees_manage_billing(self):
+        page = self.client.get(reverse("jobs:account"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, reverse("jobs:pro_billing_portal"))
+
+    def test_scouts_page_links_pro_members_to_billing(self):
+        self.assertContains(self.client.get(reverse("jobs:job_alerts")), reverse("jobs:pro_billing_portal"))
+
+    def test_new_account_with_nothing_to_manage_still_picks_a_type(self):
+        self.client.force_login(get_user_model().objects.create_user(username="new", email="new@example.org", password="x"))
+        self.assertRedirects(self.client.get(reverse("jobs:account")), reverse("jobs:onboarding_select_type"),
+                             fetch_redirect_response=False)

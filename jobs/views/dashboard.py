@@ -34,8 +34,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         if not request.user.is_authenticated:
             return super().dispatch(request, *args, **kwargs)
 
-        # Ensure onboarding is complete
+        # Ensure onboarding is complete, unless they came for a Scout or Pro and have no
+        # profile: they still need their account page to manage billing or cancel.
         redirect_url = OnboardingService.get_redirect_for_state(request.user)
+        if redirect_url == "jobs:onboarding_select_type" and (
+            JobAlert.objects.filter(user=request.user).exists()
+            or AssistantSubscription.get_or_create_for_user(request.user).is_pro_active()
+        ):
+            redirect_url = None
         if redirect_url:
             return redirect(redirect_url)
         return super().dispatch(request, *args, **kwargs)
