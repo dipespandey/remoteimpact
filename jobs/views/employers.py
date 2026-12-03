@@ -1,6 +1,6 @@
 """Employer-facing pages: landing, featured placement and private stats reports."""
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -87,6 +87,52 @@ class EmployerLandingView(TemplateView):
             enterprise_from=org_plans.ENTERPRISE["from_price_cents"] // 100,
         )
         return context
+
+
+# Other boards' terms, read from each board's own pages on the date below. Recheck before changing the date.
+BOARDS_CHECKED_ON = date(2026, 12, 3)
+OTHER_BOARDS = (
+    {"name": "Idealist", "url": "https://www.idealist.org/en/help/how-much-does-it-cost-to-post-listings-on-your-site",
+     "cost": "$145 per job for US nonprofits, live 30 days ($175 for recruiters, $195 for businesses)",
+     "focus": "Nonprofit, government and social-impact roles", "remote": "Remote filter; most roles are on-site or hybrid",
+     "posting": "Post yourself", "best_for": "US nonprofits that want the largest nonprofit audience"},
+    {"name": "80,000 Hours job board", "url": "https://jobs.80000hours.org/faq/",
+     "cost": "No listing fee; 80,000 Hours chooses which roles to list",
+     "focus": "Roles it judges high-impact, such as AI safety and global catastrophic risks",
+     "remote": "Has a remote view; not remote-only", "posting": "Suggest a role; the team decides",
+     "best_for": "Organizations whose roles fit 80,000 Hours' priorities"},
+    {"name": "Climatebase", "url": "https://climatebase.org/for-employers",
+     "cost": "Price not published on a page we could read", "focus": "Climate and sustainability only",
+     "remote": "Remote, hybrid and in-person filters", "posting": "Post yourself, or import from your applicant tracking system",
+     "best_for": "Climate employers"},
+    {"name": "Work for Good", "url": "https://www.workforgood.org/employers/pricing/",
+     "cost": "$105 per job for 30 days; premium listing $180", "focus": "Nonprofit roles only",
+     "remote": "Remote filter", "posting": "Post yourself", "best_for": "Nonprofits on a budget"},
+    {"name": "Tech Jobs for Good", "url": "https://techjobsforgood.com/pricing/",
+     "cost": "$195 per job for 30 days, or $1,500 per hire, or $300 a month",
+     "focus": "Tech roles at impact organizations, mostly US", "remote": "Remote (US) option; not remote-only",
+     "posting": "Post yourself; salary range required", "best_for": "Impact organizations hiring US tech staff"},
+    {"name": "Foundation List", "url": "https://www.foundationlist.org/job-posting-plans-pricing/",
+     "cost": "$119 for 30 days, up to $199 for 60 days", "focus": "Nonprofits, foundations, schools, healthcare",
+     "remote": "Remote roles allowed; not remote-only", "posting": "Post yourself",
+     "best_for": "US nonprofits that want longer flat-price listings"},
+    {"name": "LinkedIn Jobs", "url": "https://www.linkedin.com/help/linkedin/answer/a519737",
+     "cost": "One free post at a time, with limits; promoted posts are pay-per-click",
+     "focus": "All industries", "remote": "Remote filter", "posting": "Post yourself",
+     "best_for": "Reaching your own network and passive candidates"},
+)
+
+
+class WhereToPostView(TemplateView):
+    """A fair comparison for employers asking where to post a remote nonprofit or impact job."""
+    template_name = "jobs/employers/where_to_post.html"
+
+    def get_context_data(self, **kwargs):
+        return super().get_context_data(
+            **kwargs, boards=OTHER_BOARDS, checked_on=BOARDS_CHECKED_ON, audience=audience_stats(),
+            post_price=JOB_POSTING_PRICE_USD_CENTS // 100, post_days=JOB_POSTING_DURATION_DAYS,
+            feature_price=FEATURE_PRICE_USD_CENTS // 100,
+        )
 
 
 class FeatureJobView(TemplateView):

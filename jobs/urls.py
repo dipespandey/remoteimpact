@@ -55,6 +55,7 @@ urlpatterns = [
     path("jobs/", views.JobListView.as_view(), name="job_list"),
     path("jobs/post/", views.PostJobView.as_view(), name="post_job"),
     path("employers/", employers.EmployerLandingView.as_view(), name="employers"),
+    path("employers/where-to-post/", employers.WhereToPostView.as_view(), name="employers_where_to_post"),
     path("employers/pricing/", RedirectView.as_view(pattern_name="jobs:employers", permanent=True), name="employer_pricing"),
     path("employers/claim/<slug:slug>/", employers.ClaimOrganizationView.as_view(), name="claim_organization"),
     path("employers/claim/verify/<str:token>/", employers.ClaimVerifyView.as_view(), name="claim_verify"),
