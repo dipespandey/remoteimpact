@@ -748,6 +748,15 @@ class JobScoutFlowTest(TestCase):
         self.assertContains(response, "job_scout_composer_submit")
         self.assertContains(response, "suppressLoginPopup")
 
+    def test_first_time_visitor_can_submit_the_cached_homepage_form(self):
+        from django.test import Client
+        visitor = Client(enforce_csrf_checks=True)
+        intent = "Remote software engineering roles using Python worldwide."
+        response = visitor.post(reverse("jobs:job_scout_preview"), {
+            "csrfmiddlewaretoken": "token-from-someone-elses-cached-page", "intent": intent, "source": "home_hero_modal"})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn(reverse("jobs:job_scout_preview"), response["Location"])
+
     def test_anonymous_preview_shows_matches_and_preserves_intent_for_signup(self):
         self.client.logout()
         self.job.location = "Remote worldwide"
