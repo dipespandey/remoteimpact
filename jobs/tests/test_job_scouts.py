@@ -1104,6 +1104,52 @@ class JobScoutFlowTest(TestCase):
         self.assertContains(page, "Was this a useful match?")
         self.assertContains(page, "scout-feedback-button is-selected")
 
+    def test_not_relevant_asks_why_and_records_the_reason(self):
+        alert = JobAlert.objects.create(user=self.user, name="Engineering", intent_text="Python roles.",
+                                        frequency=JobAlert.Frequency.ONCE, is_active=False)
+        delivery = JobAlertDelivery.objects.create(alert=alert, job=self.job)
+        url = reverse("jobs:job_alert_feedback", args=[delivery.pk])
+
+        self.client.post(url, {"feedback": JobAlertDelivery.Feedback.NOT_RELEVANT})
+        page = self.client.get(reverse("jobs:job_alerts"), {"created": alert.pk})
+        self.assertContains(page, "What was off?")
+        self.assertContains(page, "I can&#x27;t work there")
+
+        self.client.post(url, {"feedback": JobAlertDelivery.Feedback.NOT_RELEVANT, "reason": "location"})
+        delivery.refresh_from_db()
+        self.assertEqual((delivery.feedback, delivery.feedback_reason), ("not_relevant", "location"))
+
+        self.client.post(url, {"feedback": JobAlertDelivery.Feedback.RELEVANT, "reason": "location"})
+        delivery.refresh_from_db()
+        self.assertEqual((delivery.feedback, delivery.feedback_reason), ("relevant", ""))
+
+    def test_scout_without_a_place_uses_where_the_profile_says_they_can_work(self):
+        from jobs.models import SeekerProfile
+        from jobs.services.scout_constraints import evaluate_job
+        SeekerProfile.objects.create(user=self.user, country_eligibility="UK, Portugal, Australia")
+        alert = JobAlert.objects.create(user=self.user, name="M&E", intent_text="Monitoring and evaluation for nonprofits.")
+        prefs = JobScoutService.preferences_for_alert(alert)
+        self.assertEqual(prefs["locations"], ["UK", "Portugal", "Australia"])
+
+        us_only = Job(title="M&E Manager", organization=self.organization, location="Remote (US)", description="Monitoring and evaluation.")
+        anywhere = Job(title="M&E Manager", organization=self.organization, location="Remote", description="Monitoring and evaluation.")
+        us_check, anywhere_check = evaluate_job(us_only, prefs), evaluate_job(anywhere, prefs)
+        self.assertFalse(us_check.allowed and us_check.location is not False)
+        self.assertTrue(anywhere_check.allowed and anywhere_check.location is not False)
+
+        written = JobAlert.objects.create(user=self.user, name="US", intent_text="Monitoring and evaluation roles in the United States.")
+        self.assertEqual(JobScoutService.preferences_for_alert(written)["locations"], ["USA"])
+
+    def test_every_delivered_match_records_a_score_and_tier(self):
+        with patch("jobs.services.scout_reranker.rerank", side_effect=lambda pool, *a, **k: [
+                Job.objects.get(pk=self.job.pk)]):
+            matches = JobScoutService.get_matches_for_preferences(dict(self.preferences, _scout_current_inventory=True))
+        self.assertTrue(matches)
+        alert = JobAlert.objects.create(user=self.user, name="Engineering")
+        delivery = JobAlertDelivery.for_match(alert, matches[0])
+        self.assertGreater(delivery.match_score, 0)
+        self.assertIn(delivery.match_tier, {"good", "also", "consider"})
+
     def test_user_cannot_rate_another_users_delivery(self):
         other = User.objects.create_user(
             username="other-scout", email="other-scout@example.com", password="test-pass-123"

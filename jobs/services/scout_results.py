@@ -93,6 +93,7 @@ def initial_result_context(alert):
         if delivery:
             job.scout_delivery_id = delivery.pk
             job.scout_feedback = delivery.feedback
+            job.scout_feedback_reason = delivery.feedback_reason
     rejections = diagnostics.get("hard_rejections") or {}
     context["location_blocked"] = bool(
         context["initial_result_state"] == "empty" and not incomplete and rejections
