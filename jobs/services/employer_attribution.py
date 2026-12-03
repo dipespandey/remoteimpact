@@ -2,7 +2,29 @@
 from django.db import transaction
 from jobs.models import Job
 
-KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'source')
+KEYS = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'source', 'heard_from')
+
+# What the employer says brought them. Referrers miss assistant answers read in an app or copied
+# into a browser, so this is the only way to count those.
+HEARD_FROM = (
+    ('', 'Choose one (optional)'),
+    ('chatgpt', 'ChatGPT'),
+    ('perplexity', 'Perplexity'),
+    ('claude', 'Claude'),
+    ('google_ai', 'Gemini or Google AI'),
+    ('copilot', 'Microsoft Copilot'),
+    ('search', 'A search engine'),
+    ('linkedin', 'LinkedIn'),
+    ('remote_impact_email', 'An email from Remote Impact'),
+    ('colleague', 'A colleague or friend'),
+    ('job_seeker', 'Using Remote Impact to job hunt'),
+    ('other', 'Somewhere else'),
+)
+
+
+def heard_from_label(value):
+    """{'heard_from': value} for a listed answer, else {}."""
+    return {'heard_from': value} if value and value in dict(HEARD_FROM) else {}
 MODEL = 'checkout_campaign_v1'
 SNAPSHOT_KEY = 'employer_checkout_campaign'
 

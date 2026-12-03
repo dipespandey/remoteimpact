@@ -16,7 +16,7 @@ from django.db.models import Q, Count
 from ..models import AssistantSubscription, ConsumerFunnelEvent, Job, Category, SeekerProfile, Application
 from ..forms import JobSubmissionForm
 from ..services.job_service import JobService
-from ..services.employer_attribution import request_labels
+from ..services.employer_attribution import heard_from_label, request_labels
 from ..services.feature_trials import is_trial, paid_first
 from ..services.payment_service import PaymentService
 from ..services.funnel import record_consumer_event
@@ -655,8 +655,11 @@ class PostJobView(LoginRequiredMixin, FormView):
 
         try:
             domain_url = self.request.build_absolute_uri("/")[:-1]
-            checkout_url = PaymentService.create_checkout_session(job, domain_url, attribution=request_labels(self.request))
-            record_employer_event(EmployerFunnelEvent.Event.CHECKOUT_STARTED, user=self.request.user, job=job)
+            heard = heard_from_label(form.cleaned_data.get("heard_from"))
+            checkout_url = PaymentService.create_checkout_session(
+                job, domain_url, attribution={**request_labels(self.request), **heard})
+            record_employer_event(EmployerFunnelEvent.Event.CHECKOUT_STARTED, user=self.request.user, job=job,
+                                  metadata=heard)
             return redirect(checkout_url)
         except Exception as e:
             record_employer_event(

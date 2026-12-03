@@ -17,7 +17,7 @@ from ..models import ConsumerFunnelEvent, EmployerFunnelEvent, Job, JobDailyStat
 from ..services import job_stats
 from ..services.funnel import record_employer_event
 from ..services.job_service import JobService
-from ..services.employer_attribution import request_labels
+from ..services.employer_attribution import HEARD_FROM, heard_from_label, request_labels
 from ..services.payment_service import (
     FEATURE_DURATION_DAYS,
     FEATURE_PRICE_USD_CENTS,
@@ -118,6 +118,7 @@ class FeatureJobView(TemplateView):
             days=FEATURE_DURATION_DAYS,
             cancelled=self.request.GET.get("cancelled") == "1",
             source=self.request.GET.get("source", "")[:80],
+            heard_from_choices=HEARD_FROM,
         )
         return context
 
@@ -125,10 +126,11 @@ class FeatureJobView(TemplateView):
         if not JobService.get_available_jobs().filter(pk=self.job.pk).exists():
             raise Http404("Listing closed")
         domain_url = request.build_absolute_uri("/").rstrip("/")
+        heard = heard_from_label(request.POST.get("heard_from", ""))
         try:
             session = PaymentService.create_feature_checkout_session(
                 self.job, domain_url, user=request.user, source=request.POST.get("source", ""),
-                attribution=request_labels(request)
+                attribution={**request_labels(request), **heard}
             )
         except Exception:  # noqa: BLE001 - show a friendly error, keep details in logs
             logger.exception("Could not start feature checkout for job %s", self.job.pk)
@@ -137,7 +139,7 @@ class FeatureJobView(TemplateView):
             messages.error(request, "We couldn't start checkout. Please try again in a minute.")
             return redirect(reverse("jobs:feature_job", kwargs={"slug": self.job.slug}))
         record_employer_event(EmployerFunnelEvent.Event.CHECKOUT_STARTED, user=request.user, job=self.job,
-                              metadata={"product": "feature"})
+                              metadata={"product": "feature", **heard})
         return redirect(session.url)
 
 
