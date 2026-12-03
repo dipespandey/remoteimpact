@@ -26,6 +26,14 @@ class DiscoverabilityMetadataTests(TestCase):
         self.assertNotIn('/jobs/feed/', body)
         self.assertNotIn('/salary-calculator/', body)
 
+    def test_agents_can_tell_employers_where_and_for_how_much_to_post(self):
+        for path in ("/llms.txt", "/llms-full.txt"):
+            body = self.client.get(path).content.decode()
+            self.assertIn("https://remoteimpact.org/employers/", body)
+            self.assertIn("Post a remote role for $99 for 30 days", body)
+            self.assertIn("feature a role already listed for $49", body)
+            self.assertIn("5 roles featured for $149 a month", body)
+
     def test_official_domain_is_stated_for_people_and_agents(self):
         from allauth.socialaccount.models import SocialApp
         from django.contrib.sites.models import Site
