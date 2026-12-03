@@ -37,6 +37,10 @@
     <form method="post" class="mt-6">
       {% csrf_token %}
       <input type="hidden" name="source" value="{{ source }}">
+      <label for="heard-from" class="label">How did you hear about Remote Impact?</label>
+      <select id="heard-from" name="heard_from" class="input mb-4">
+        {% for value, label in heard_from_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
       <button type="submit" class="btn btn-primary btn-lg btn-block" data-track="feature_checkout" data-track-category="employer">Feature for ${{ price }}</button>
     </form>
     <p class="help text-center">Secure checkout with Stripe: cards, Apple Pay and Google Pay. You will get a receipt and an invoice.</p>

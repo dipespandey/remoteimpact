@@ -130,6 +130,20 @@ class FeaturedPlacementTests(EmployerTestBase):
         self.assertEqual(kwargs["metadata"]["product"], "feature")
         self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 4900)
 
+    @override_settings(STRIPE_SECRET_KEY="sk_test_example")
+    @patch("jobs.services.payment_service.stripe.checkout.Session.create")
+    def test_feature_checkout_records_where_the_employer_heard_of_us(self, create):
+        from jobs.models import EmployerFunnelEvent
+        create.return_value = Mock(url="https://checkout.example/feature")
+        url = reverse("jobs:feature_job", kwargs={"slug": self.job.slug})
+        self.assertContains(self.client.get(url), "How did you hear about Remote Impact?")
+        self.client.post(url, {"heard_from": "chatgpt"})
+        self.assertEqual(create.call_args.kwargs["metadata"]["acquisition_heard_from"], "chatgpt")
+        started = EmployerFunnelEvent.objects.filter(event=EmployerFunnelEvent.Event.CHECKOUT_STARTED).latest("pk")
+        self.assertEqual(started.metadata["heard_from"], "chatgpt")
+        self.client.post(url, {"heard_from": "<script>"})
+        self.assertNotIn("acquisition_heard_from", create.call_args.kwargs["metadata"])
+
 
 class EmployerReportTests(EmployerTestBase):
     def test_report_shows_stats_for_signed_link_only(self):
@@ -200,3 +214,4 @@ class PostJobViewCountingTests(TestCase):
         views = EmployerFunnelEvent.objects.filter(event="post_job_viewed")
         self.assertEqual(views.count(), 1)
         self.assertEqual(views.first().metadata["page"], "post")
+        self.assertContains(self.client.get("/jobs/post/", **browser), "How did you hear about Remote Impact?")

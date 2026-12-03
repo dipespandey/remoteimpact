@@ -1,6 +1,7 @@
 import json
 import os
 from django import forms
+from jobs.services.employer_attribution import HEARD_FROM
 from allauth.account.forms import LoginForm
 
 from django_countries.widgets import CountrySelectWidget
@@ -153,6 +154,12 @@ class SeekerOnboardingForm(forms.ModelForm):
 
 class JobSubmissionForm(forms.Form):
     """Collect job + organization details for manual postings."""
+
+    heard_from = forms.ChoiceField(
+        label="How did you hear about Remote Impact?",
+        choices=HEARD_FROM,
+        required=False,
+    )
 
     organization_name = forms.CharField(
         label="Organization name",

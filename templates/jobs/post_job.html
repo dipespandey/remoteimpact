@@ -249,6 +249,13 @@
                 </section>
             </div>
 
+            {% if not is_paid_edit %}
+            <div class="max-w-sm">
+                <label for="{{ form.heard_from.id_for_label }}" class="label">{{ form.heard_from.label }}</label>
+                {{ form.heard_from }}
+            </div>
+            {% endif %}
+
             <div class="flex pt-2 sm:justify-end">
                 <button type="submit" class="btn btn-primary btn-lg w-full sm:w-auto">
                     {% if is_paid_edit %}Save changes{% else %}Continue to payment ($99){% endif %}
