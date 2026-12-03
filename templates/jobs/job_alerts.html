@@ -115,6 +115,16 @@
                         </form>
                         {% endif %}
                     </div>
+                    {% if job.scout_delivery_id and job.scout_feedback == 'not_relevant' %}
+                    <form method="post" action="{% url 'jobs:job_alert_feedback' job.scout_delivery_id %}" class="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Why this wasn't useful">
+                        {% csrf_token %}
+                        <input type="hidden" name="feedback" value="not_relevant">
+                        <span class="mr-1 text-xs text-muted-foreground">What was off?</span>
+                        {% for value, label in feedback_reasons %}
+                        <button type="submit" name="reason" value="{{ value }}" class="btn btn-outline btn-sm h-7 px-2 text-xs{% if job.scout_feedback_reason == value %} bg-foreground text-background{% endif %}" aria-pressed="{% if job.scout_feedback_reason == value %}true{% else %}false{% endif %}">{{ label }}</button>
+                        {% endfor %}
+                    </form>
+                    {% endif %}
                 </article>
             </li>
             {% endfor %}

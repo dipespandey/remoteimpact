@@ -993,6 +993,8 @@ skills is not a request for invented, exact job titles. JSON only."""
 
         if alert.intent_text:
             grounded = cls._fallback_parse(alert.intent_text)
+            if not grounded.get("locations"):
+                grounded.update(cls._profile_locations(alert))
             for key in ("constraint_version", "intent_text", "candidate_years", "required_employer_type", "weekly_hours", "actual_annual_pay", "part_time_contract", "exclude_keywords", "locations", "excluded_locations", "excluded_work_authorization", "salary_requirement", "min_salary", "required_domains", "required_skills", "required_skill_groups", "unresolved_constraints", "require_verified_location", "experience_levels", "job_types", "required_category_slugs", "requested_role_phrases", "category_match_mode", "required_category_options"):
                 preferences[key] = grounded.get(key, [] if key == "required_skills" else None)
             if grounded.get('requested_role_phrases'):
@@ -1004,6 +1006,23 @@ skills is not a request for invented, exact job titles. JSON only."""
                 [*(preferences.get("exclude_keywords") or []), *stored_exclusions]
             ))[:20]
         return preferences
+
+    @classmethod
+    def _profile_locations(cls, alert):
+        """Where the member's profile says they can work, for a brief that names no place.
+
+        Only roles clearly restricted elsewhere are dropped; roles with unknown hiring
+        locations still pass, unlike a place written in the brief.
+        """
+        from jobs.models import SeekerProfile
+        if not getattr(alert, "user_id", None):
+            return {}
+        eligible = (SeekerProfile.objects.filter(user_id=alert.user_id)
+                    .values_list("country_eligibility", flat=True).first() or "").strip()
+        if not eligible:
+            return {}
+        locations = cls._fallback_parse(f"{alert.intent_text} I am eligible to work in: {eligible}.").get("locations")
+        return {"locations": locations, "require_verified_location": False} if locations else {}
 
     @classmethod
     def search_intent(cls, intent, *, since=None, limit=None, diagnostics=None, seed_job_id=None):
@@ -1257,6 +1276,16 @@ skills is not a request for invented, exact job titles. JSON only."""
                 selected, within=lambda job: (getattr(job, 'scout_location_priority', 1), ORDER[tier_for_job(job)]))
         selected = selected[:limit]
         for job in selected:
+            if not hasattr(job, 'scout_score'):
+                # Reviewer, recovery and close-match picks skip rule scoring; score them so every delivery records one.
+                # Scoring also sets scout_needs_confirmation; keep the review's verdict as it was.
+                had_flag, flag = hasattr(job, 'scout_needs_confirmation'), getattr(job, 'scout_needs_confirmation', None)
+                location = evaluate_job(job, preferences, relaxed=True).location
+                job.scout_score = max(0, min(100, round(cls._score_job(job, preferences, now, location)[0])))
+                if had_flag:
+                    job.scout_needs_confirmation = flag
+                else:
+                    del job.scout_needs_confirmation
             if tier_for_job(job) == 'consider':
                 job.scout_reasons = list(dict.fromkeys([*job.scout_reasons, 'Worth considering: review the differences above']))
         diagnostics['good_match_count'] = sum(tier_for_job(job) == 'good' for job in selected)

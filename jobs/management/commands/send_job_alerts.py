@@ -161,12 +161,7 @@ class Command(BaseCommand):
                 return "sent", pending
             if not email_service.send_job_alert(alert, pending):
                 return "error", []
-            JobAlertDelivery.objects.bulk_create([
-                JobAlertDelivery(alert=alert, job=job,
-                                 match_score=getattr(job, "scout_score", 0),
-                                 match_reasons=getattr(job, "scout_reasons", []))
-                for job in pending
-            ])
+            JobAlertDelivery.objects.bulk_create([JobAlertDelivery.for_match(alert, job) for job in pending])
             alert.last_sent_at = timezone.now()
             alert.save(update_fields=["last_sent_at"])
             return "sent", pending

@@ -150,17 +150,7 @@ def _send_initial_matches(alert, *, source="", flow=None):
     sent = email_service.send_job_alert(alert, matches, is_initial=True)
     if sent:
         JobAlertDelivery.objects.bulk_create(
-            [
-                JobAlertDelivery(
-                    alert=alert,
-                    job=job,
-                    match_score=getattr(job, "scout_score", 0),
-                    match_reasons=getattr(job, "scout_reasons", []),
-                )
-                for job in matches
-            ],
-            ignore_conflicts=True,
-        )
+            [JobAlertDelivery.for_match(alert, job) for job in matches], ignore_conflicts=True)
         from jobs.services import job_stats
         for delivered_job in matches:
             job_stats.record(delivered_job.pk, "scout_deliveries", dedupe=False)
@@ -200,6 +190,7 @@ class JobAlertListView(LoginRequiredMixin, ListView):
         subscription = _subscription_for(self.request.user)
         context["subscription"] = subscription
         context["is_pro"] = subscription.is_pro_active()
+        context["feedback_reasons"] = JobAlertDelivery.FeedbackReason.choices
         context["free_scout_used"] = not context["is_pro"] and _has_active_scout(self.request.user)
         initial_intent = " ".join(self.request.GET.get("intent", "").split())[:2000].strip()
         landing_source = " ".join(self.request.GET.get("source", "").split())[:80]
@@ -761,10 +752,8 @@ class JobAlertRetryEmailView(LoginRequiredMixin, View):
                 return redirect(target)
             sent = email_service.send_job_alert(alert, matches, is_initial=True)
             if sent:
-                JobAlertDelivery.objects.bulk_create([
-                    JobAlertDelivery(alert=alert, job=job, match_score=getattr(job, "scout_score", 0),
-                                     match_reasons=getattr(job, "scout_reasons", [])) for job in matches
-                ], ignore_conflicts=True)
+                JobAlertDelivery.objects.bulk_create(
+                    [JobAlertDelivery.for_match(alert, job) for job in matches], ignore_conflicts=True)
                 from jobs.services import job_stats
                 for job in matches:
                     job_stats.record(job.pk, "scout_deliveries", dedupe=False)
@@ -862,9 +851,19 @@ class JobAlertFeedbackView(LoginRequiredMixin, View):
             messages.error(request, "Choose whether this job was a useful match.")
             return redirect(f"{reverse('jobs:job_alerts')}?created={delivery.alert_id}")
 
+        reason = request.POST.get("reason", "")
+        if choice != JobAlertDelivery.Feedback.NOT_RELEVANT or reason not in JobAlertDelivery.FeedbackReason.values:
+            reason = ""
+        if choice == delivery.feedback and reason:
+            # Picking a reason after the thumbs-down only adds the reason.
+            delivery.feedback_reason = reason
+            delivery.save(update_fields=["feedback_reason"])
+            messages.success(request, "Thanks. We'll use that to tune your Scout.")
+            return redirect(f"{reverse('jobs:job_alerts')}?created={delivery.alert_id}")
         delivery.feedback = choice
+        delivery.feedback_reason = reason
         delivery.feedback_at = timezone.now()
-        delivery.save(update_fields=["feedback", "feedback_at"])
+        delivery.save(update_fields=["feedback", "feedback_reason", "feedback_at"])
         event = (
             ConsumerFunnelEvent.Event.MATCH_RELEVANT
             if choice == JobAlertDelivery.Feedback.RELEVANT
@@ -881,7 +880,9 @@ class JobAlertFeedbackView(LoginRequiredMixin, View):
             },
             dedupe_key=f"scout-feedback-{delivery.pk}-{choice}",
         )
-        messages.success(request, "Thanks. This helps us improve Job Scout matches.")
+        messages.success(request, "Thanks. What was off about it? Pick a reason below the role."
+                         if choice == JobAlertDelivery.Feedback.NOT_RELEVANT and not reason
+                         else "Thanks. This helps us improve Job Scout matches.")
         return redirect(f"{reverse('jobs:job_alerts')}?created={delivery.alert_id}")
 
 

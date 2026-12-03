@@ -1786,6 +1786,13 @@ class JobAlertDelivery(models.Model):
         RELEVANT = "relevant", "Relevant"
         NOT_RELEVANT = "not_relevant", "Not relevant"
 
+    class FeedbackReason(models.TextChoices):
+        LOCATION = "location", "I can't work there"
+        FIELD = "field", "Wrong kind of work"
+        LEVEL = "level", "Wrong seniority"
+        TERMS = "terms", "Wrong hours or contract"
+        OTHER = "other", "Something else"
+
     alert = models.ForeignKey(
         JobAlert, on_delete=models.CASCADE, related_name="deliveries"
     )
@@ -1799,6 +1806,15 @@ class JobAlertDelivery(models.Model):
         max_length=20, choices=Feedback.choices, blank=True
     )
     feedback_at = models.DateTimeField(null=True, blank=True)
+    feedback_reason = models.CharField(max_length=20, choices=FeedbackReason.choices, blank=True, default="", db_default="")
+    # good / also / consider, as the email grouped it.
+    match_tier = models.CharField(max_length=20, blank=True, default="", db_default="")
+
+    @classmethod
+    def for_match(cls, alert, job):
+        from jobs.services.scout_tiers import tier_for_job
+        return cls(alert=alert, job=job, match_score=getattr(job, "scout_score", 0),
+                   match_reasons=getattr(job, "scout_reasons", []), match_tier=tier_for_job(job))
 
     class Meta:
         ordering = ["-sent_at"]
