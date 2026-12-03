@@ -235,6 +235,13 @@ class JobAlertListView(LoginRequiredMixin, ListView):
 class JobScoutPreviewView(TemplateView):
     template_name = "jobs/job_scout_preview.html"
 
+    # The homepage and pricing forms post here from edge-cached HTML, whose token never matches a
+    # first-time visitor's (absent) cookie. The post only starts an anonymous search and records an
+    # optional contact for it, nothing a direct request couldn't do, so the token protects nothing.
+    @method_decorator(csrf_exempt)
+    def dispatch(self, request, *args, **kwargs):
+        return super().dispatch(request, *args, **kwargs)
+
     def post(self, request, *args, **kwargs):
         form = ScoutComposerForm(request.POST)
         if not form.is_valid():
