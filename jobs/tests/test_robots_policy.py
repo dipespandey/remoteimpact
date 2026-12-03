@@ -25,10 +25,10 @@ class RobotsPolicyTests(SimpleTestCase):
 
     def test_public_crawlers_retain_every_sensitive_path_exclusion(self):
         agents = ('* Googlebot bingbot Applebot OAI-SearchBot ChatGPT-User '
-                  'Claude-SearchBot Claude-User PerplexityBot Perplexity-User '
+                  'Claude-SearchBot Claude-User PerplexityBot Perplexity-User Meta-WebIndexer '
                   'DuckAssistBot Bravebot YouBot ExaSearchBot LinkupBot ShapBot '
                   'GPTBot ClaudeBot facebookexternalhit Twitterbot '
-                  'Claude-Web Anthropic-ai Google-Extended').split()
+                  'Google-Extended').split()
         for agent in agents:
             with self.subTest(agent=agent):
                 self.assertEqual(set(self.groups[agent]), {
@@ -49,6 +49,16 @@ class RobotsPolicyTests(SimpleTestCase):
                 self.assertEqual(self.groups[agent], ['Disallow: /'])
                 for path in ['/', '/jobs/', '/blog/', '/employers/']:
                     self.assertFalse(parser.can_fetch(agent, 'https://remoteimpact.org' + path))
+
+    def test_search_crawlers_that_feed_ai_answers_are_not_slowed(self):
+        for agent in ('PerplexityBot', 'Meta-WebIndexer', 'OAI-SearchBot', 'Claude-SearchBot', 'bingbot'):
+            with self.subTest(agent=agent):
+                block = next(b for b in self.body.split('\n\n') if f'User-agent: {agent}\n' in b + '\n')
+                self.assertNotIn('Crawl-delay', block)
+
+    def test_retired_crawler_names_are_gone(self):
+        for agent in ('Claude-Web', 'Anthropic-ai'):
+            self.assertNotIn(agent, self.groups)
 
     def test_canonical_sitemap_is_preserved(self):
         self.assertIn('Sitemap: https://remoteimpact.org/sitemap.xml', self.body)

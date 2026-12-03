@@ -65,7 +65,9 @@ User-agent: Applebot
 User-agent: OAI-SearchBot
 User-agent: Claude-SearchBot
 User-agent: Claude-User
+User-agent: PerplexityBot
 User-agent: Perplexity-User
+User-agent: Meta-WebIndexer
 User-agent: DuckAssistBot
 User-agent: Bravebot
 User-agent: YouBot
@@ -106,36 +108,6 @@ Disallow: /jobs/*/go/
 Crawl-delay: 2
 
 User-agent: ClaudeBot
-Allow: /
-Disallow: /admin/
-Disallow: /accounts/
-Disallow: /api/
-Disallow: /checkout/
-Disallow: /jobs/*/feature/
-Disallow: /jobs/*/go/
-Crawl-delay: 2
-
-User-agent: Claude-Web
-Allow: /
-Disallow: /admin/
-Disallow: /accounts/
-Disallow: /api/
-Disallow: /checkout/
-Disallow: /jobs/*/feature/
-Disallow: /jobs/*/go/
-Crawl-delay: 2
-
-User-agent: Anthropic-ai
-Allow: /
-Disallow: /admin/
-Disallow: /accounts/
-Disallow: /api/
-Disallow: /checkout/
-Disallow: /jobs/*/feature/
-Disallow: /jobs/*/go/
-Crawl-delay: 2
-
-User-agent: PerplexityBot
 Allow: /
 Disallow: /admin/
 Disallow: /accounts/
@@ -192,7 +164,7 @@ Sitemap: {site_url}/sitemap.xml
 
 # AI assistant instructions
 # llms.txt: {site_url}/llms.txt
-# ai-plugin.json: {site_url}/.well-known/ai-plugin.json
+# MCP job search: {site_url}/mcp/ (see {site_url}/developers/)
 """
     return HttpResponse(content, content_type="text/plain")
 

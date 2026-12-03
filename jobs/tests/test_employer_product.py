@@ -148,6 +148,12 @@ class EmployerReportTests(EmployerTestBase):
         self.assertContains(response, "$49")
         self.assertEqual(self.client.get("/employers/pricing/").status_code, 301)
 
+    def test_landing_page_answers_where_to_post_before_selling(self):
+        response = self.client.get(reverse("jobs:employers"))
+        self.assertContains(response, "Remote Impact is a job board for remote roles at nonprofits")
+        self.assertContains(response, "Where should I post a remote nonprofit job?")
+        self.assertContains(response, "Who is Remote Impact not right for?")
+
 
 class PosterOrganizationTests(TestCase):
     def test_poster_cannot_take_over_an_owned_organization(self):
