@@ -248,6 +248,7 @@ def llms_txt(request):
 
 ## For employers
 - [Post a remote nonprofit or impact job]({site_url}/employers/): {employer_offer()} Roles are shown to people looking for remote work in climate, global health, AI safety and other impact areas, with per-role views and apply clicks.
+- [Where to post a remote nonprofit or impact job]({site_url}/employers/where-to-post/): A dated comparison of Remote Impact, Idealist, 80,000 Hours, Climatebase, Work for Good, Tech Jobs for Good, Foundation List and LinkedIn: price, focus, remote coverage and who each suits.
 
 ## Data and developer access
 - [JSON jobs feed]({site_url}/feed/jobs.json): Latest open roles with organization, location, and salary evidence when available.

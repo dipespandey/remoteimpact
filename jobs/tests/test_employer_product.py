@@ -162,6 +162,15 @@ class EmployerReportTests(EmployerTestBase):
         self.assertContains(response, "$49")
         self.assertEqual(self.client.get("/employers/pricing/").status_code, 301)
 
+    def test_where_to_post_compares_boards_fairly_with_a_checked_date(self):
+        response = self.client.get(reverse("jobs:employers_where_to_post"))
+        for text in ("Where to post a remote nonprofit or impact job", "Idealist", "$145 per job",
+                     "80,000 Hours", "No listing fee", "Remote roles only", "$99 for 30 days",
+                     "3 December 2026", "Remote Impact only lists remote roles, so it won't help you there"):
+            self.assertContains(response, text)
+        self.assertContains(self.client.get(reverse("jobs:employers")), reverse("jobs:employers_where_to_post"))
+        self.assertIn("/employers/where-to-post/", self.client.get("/llms.txt").content.decode())
+
     def test_landing_page_answers_where_to_post_before_selling(self):
         response = self.client.get(reverse("jobs:employers"))
         self.assertContains(response, "Remote Impact is a job board for remote roles at nonprofits")

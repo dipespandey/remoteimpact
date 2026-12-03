@@ -236,6 +236,7 @@ class StaticSitemap(Sitemap):
             ('jobs:roundup', 0.6, 'weekly'),
             ('jobs:tech_collection', 0.7, 'daily'),
             ('jobs:employers', 0.7, 'monthly'),
+            ('jobs:employers_where_to_post', 0.6, 'monthly'),
             ('jobs:impact_jobs_snapshot', 0.8, 'weekly'),
             ('jobs:ai_impact_work', 0.8, 'weekly'),
             ('jobs:agent_evidence_report', 0.7, 'yearly'),
