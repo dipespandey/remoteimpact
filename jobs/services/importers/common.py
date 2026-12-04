@@ -559,15 +559,19 @@ def _get_or_create_org(
 ) -> Organization:
     if not name:
         name = "Unknown Organization"
+    from jobs.services.organization_identity import existing
+
     website = _sanitize_public_url(website)
-    org, created = Organization.objects.get_or_create(
-        name=name,
-        defaults={
-            "slug": unique_slug(Organization, name),
-            "website": website or "",
-            "description": description or "",
-        },
-    )
+    org, created = existing(name), False
+    if org is None:
+        org, created = Organization.objects.get_or_create(
+            name=name,
+            defaults={
+                "slug": unique_slug(Organization, name),
+                "website": website or "",
+                "description": description or "",
+            },
+        )
     dirty = False
     if website and not org.website:
         org.website = website

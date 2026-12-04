@@ -219,7 +219,11 @@ class EmployerReportView(TemplateView):
             org_id = signing.loads(token, salt=REPORT_SALT, max_age=60 * 60 * 24 * 120)
         except signing.BadSignature:
             raise Http404("This report link is invalid or has expired.")
-        self.organization = get_object_or_404(Organization, pk=org_id)
+        self.organization = Organization.objects.filter(pk=org_id).first()
+        if self.organization is None:  # merged into another organization since the link was sent
+            from ..models import OrganizationRedirect
+            moved = get_object_or_404(OrganizationRedirect.objects.select_related("organization"), old_id=org_id)
+            return redirect("jobs:employer_report", token=report_token(moved.organization))
         return super().get(request, token=token)
 
     def get_context_data(self, **kwargs):
@@ -273,6 +277,10 @@ class ClaimOrganizationView(TemplateView):
     template_name = "jobs/employers/claim.html"
 
     def dispatch(self, request, *args, **kwargs):
+        from .organizations import merged_into
+        merged = merged_into(kwargs["slug"])
+        if merged:
+            return redirect("jobs:claim_organization", slug=merged.slug, permanent=True)
         self.organization = get_object_or_404(Organization, slug=kwargs["slug"])
         return super().dispatch(request, *args, **kwargs)
 
