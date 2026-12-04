@@ -23,6 +23,7 @@
     <div class="stat"><p class="stat-value">{{ stats.apply_clicks|default:0|intcomma }}</p><p class="stat-label">Apply clicks</p></div>
     <div class="stat"><p class="stat-value">{{ stats.scout_deliveries|default:0|intcomma }}</p><p class="stat-label">Sent by AI Scouts</p></div>
   </div>
+  {% if stats.ai_views %}<p class="help mt-3">{{ stats.ai_views|intcomma }} of these views came from people who found this listing through AI assistants such as ChatGPT and Perplexity.</p>{% endif %}
 
   <section class="card mt-6 p-5 sm:p-6">
     <h2 class="text-base font-semibold text-foreground">What featuring does</h2>

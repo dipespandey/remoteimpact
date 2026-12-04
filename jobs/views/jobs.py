@@ -528,7 +528,10 @@ class JobDetailView(DetailView):
             self.object.title, self.object.organization.name, self.object.location,
             self.object.get_job_type_display(), compensation_display(self.object) or "", self.object.description)
         context["role_insights"] = {}
+        context["ai_views_30d"] = 0
         if context["job_available"]:
+            from ..services import job_stats
+            context["ai_views_30d"] = job_stats.totals([self.object.pk]).get(self.object.pk, {}).get("ai_views") or 0
             from ..services.role_insights import role_insights
             context["role_insights"] = role_insights(self.object, self.object.category.name if self.object.category_id else "")
         return context

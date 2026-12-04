@@ -13,7 +13,16 @@ BOT_UA = re.compile(
     r"telegram|slack|discord|lighthouse|pagespeed|meta-externalagent|meta-externalfetcher",
     re.I,
 )
-FIELDS = {"views", "apply_clicks", "scout_deliveries"}
+FIELDS = {"views", "apply_clicks", "scout_deliveries", "ai_views"}
+
+# utm_source values and referrer hosts that AI assistants put on the links they show.
+AI_ASSISTANT_SOURCES = {
+    "chatgpt.com": "ChatGPT", "chat.openai.com": "ChatGPT", "openai": "ChatGPT", "openai.com": "ChatGPT",
+    "perplexity": "Perplexity", "perplexity.ai": "Perplexity",
+    "claude.ai": "Claude", "claude": "Claude",
+    "copilot.microsoft.com": "Copilot", "copilot": "Copilot",
+    "gemini.google.com": "Gemini", "gemini": "Gemini",
+}
 
 
 def is_probably_bot(request):
@@ -32,6 +41,15 @@ def visitor_key(request):
             "HTTP_USER_AGENT", ""
         )
     return hashlib.sha256(raw.encode()).hexdigest()[:20]
+
+
+def ai_assistant(utm_source, referrer_host):
+    """The AI assistant a visit came from, by its utm_source tag or referring host, or None."""
+    for value in (utm_source, referrer_host):
+        value = (value or "").strip().lower().removeprefix("www.")
+        if value in AI_ASSISTANT_SOURCES:
+            return AI_ASSISTANT_SOURCES[value]
+    return None
 
 
 def viewed_today(job_id, request):
@@ -75,14 +93,15 @@ def record(job_id, field, *, amount=1, request=None, dedupe=True):
 
 
 def totals(job_ids, days=30):
-    """{job_id: {"views": n, "apply_clicks": n, "scout_deliveries": n}} over the window."""
+    """{job_id: {"views": n, "apply_clicks": n, "scout_deliveries": n, "ai_views": n}} over the window."""
     from jobs.models import JobDailyStat
 
     since = timezone.localdate() - timedelta(days=days - 1)
     rows = (
         JobDailyStat.objects.filter(job_id__in=list(job_ids), date__gte=since)
         .values("job_id")
-        .annotate(views=Sum("views"), apply_clicks=Sum("apply_clicks"), scout_deliveries=Sum("scout_deliveries"))
+        .annotate(views=Sum("views"), apply_clicks=Sum("apply_clicks"), scout_deliveries=Sum("scout_deliveries"),
+                  ai_views=Sum("ai_views"))
     )
     return {row["job_id"]: row for row in rows}
 

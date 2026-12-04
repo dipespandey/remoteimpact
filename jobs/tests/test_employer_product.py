@@ -43,6 +43,29 @@ class TrackingTests(EmployerTestBase):
         self.client.post(url, HTTP_USER_AGENT="Googlebot/2.1")
         self.assertEqual(JobDailyStat.objects.get(job=self.job).views, 1)
 
+    def test_views_from_ai_assistants_are_counted_separately(self):
+        from django.core.cache import cache
+        cache.clear()
+        url = reverse("jobs:job_view_beacon", kwargs={"slug": self.job.slug})
+        from django.test import Client
+        visits = (("?utm=chatgpt.com", BROWSER), ("?ref=www.perplexity.ai", BROWSER), ("?ref=www.google.com", BROWSER),
+                  ("", BROWSER), ("?utm=chatgpt.com", "Googlebot/2.1"))
+        for number, (query, agent) in enumerate(visits):
+            Client().post(url + query, HTTP_USER_AGENT=agent, REMOTE_ADDR=f"10.0.0.{number}")
+        stat = JobDailyStat.objects.get(job=self.job)
+        self.assertEqual((stat.views, stat.ai_views), (4, 2))
+
+    def test_employers_see_ai_assistant_views_for_their_roles(self):
+        from jobs.services.job_service import JobService
+        JobDailyStat.objects.create(job=self.job, date=timezone.localdate(), views=40, ai_views=14)
+        with patch.object(JobService, "get_available_jobs", return_value=Job.objects.all()):
+            feature = self.client.get(reverse("jobs:feature_job", kwargs={"slug": self.job.slug}))
+            job_page = self.client.get(self.job.get_absolute_url())
+        self.assertContains(feature, "14 of these views came from people who found this listing through AI assistants")
+        self.assertContains(job_page, "14 people found it through ChatGPT and other AI assistants")
+        report = self.client.get(reverse("jobs:employer_report", kwargs={"token": report_token(self.org)}))
+        self.assertContains(report, "14 of the views came from people who found your roles through AI assistants")
+
     def test_apply_redirect_without_a_page_view_is_not_counted(self):
         from django.core.cache import cache
         cache.clear()
@@ -170,6 +193,22 @@ class EmployerReportTests(EmployerTestBase):
             self.assertContains(response, text)
         self.assertContains(self.client.get(reverse("jobs:employers")), reverse("jobs:employers_where_to_post"))
         self.assertIn("/employers/where-to-post/", self.client.get("/llms.txt").content.decode())
+
+    def test_landing_page_tells_climate_and_ai_safety_employers_what_we_list(self):
+        from django.core.cache import cache
+        from jobs.models import Category
+        cache.clear()
+        self.job.category = Category.objects.create(name="Climate & Environment", slug="climate-environment")
+        self.job.title = "Senior Software Engineer"
+        self.job.save()
+        response = self.client.get(reverse("jobs:employers"))
+        self.assertEqual(response.context["areas"]["climate"]["engineering_roles"], 1)
+        for text in ("Hiring in climate, AI safety or global health",
+                     "Where should a climate tech company post a remote engineering job?",
+                     "Where should an AI safety organization post a remote job?", "AI Safety Careers"):
+            self.assertContains(response, text)
+        self.assertIn("It currently lists 1 remote climate and clean-energy roles (1 of them engineering or data roles)",
+                      self.client.get("/llms.txt").content.decode())
 
     def test_landing_page_answers_where_to_post_before_selling(self):
         response = self.client.get(reverse("jobs:employers"))

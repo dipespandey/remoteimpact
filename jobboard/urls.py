@@ -189,6 +189,11 @@ def employer_offer():
     )
 
 
+def hiring_areas_summary():
+    from jobs.services.hiring_areas import summary
+    return summary()
+
+
 def llms_txt(request):
     """Serve a compact llms.txt v2 navigation file.
 
@@ -247,7 +252,7 @@ def llms_txt(request):
 - [Pricing]({site_url}/pricing/): Free browsing and Scout preview; optional paid alerts and employer products.
 
 ## For employers
-- [Post a remote nonprofit or impact job]({site_url}/employers/): {employer_offer()} Roles are shown to people looking for remote work in climate, global health, AI safety and other impact areas, with per-role views and apply clicks.
+- [Post a remote nonprofit or impact job]({site_url}/employers/): {employer_offer()} {hiring_areas_summary()} Roles are shown to people looking for remote work in climate, global health, AI safety and other impact areas, with per-role views and apply clicks.
 - [Where to post a remote nonprofit or impact job]({site_url}/employers/where-to-post/): A dated comparison of Remote Impact, Idealist, 80,000 Hours, Climatebase, Work for Good, Tech Jobs for Good, Foundation List and LinkedIn: price, focus, remote coverage and who each suits.
 
 ## Data and developer access

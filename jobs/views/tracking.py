@@ -19,7 +19,9 @@ class JobViewBeaconView(View):
     def post(self, request, slug):
         job_id = Job.objects.filter(slug=slug).values_list("pk", flat=True).first()
         if job_id and not job_stats.is_probably_bot(request):
-            job_stats.record(job_id, "views", request=request)
+            counted = job_stats.record(job_id, "views", request=request)
+            if counted and job_stats.ai_assistant(request.GET.get("utm", ""), request.GET.get("ref", "")):
+                job_stats.record(job_id, "ai_views", request=request)
             from jobs.models import ConsumerFunnelEvent
             from jobs.services.scout_engagement import record_engagement
             record_engagement(request, job_id, ConsumerFunnelEvent.Event.SCOUT_JOB_VIEWED)
