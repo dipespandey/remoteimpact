@@ -34,6 +34,10 @@ class NameKeyTests(TestCase):
                          "Charité Center for Global Health")
         self.assertEqual(display_name(["HEIFER INTERNATIONAL", "Heifer International"], "HEIFER INTERNATIONAL"),
                          "Heifer International")
+        self.assertEqual(display_name(["Mary's Meals", "Mary S Meals"], "Mary's Meals"), "Mary's Meals")
+        self.assertEqual(display_name(["Future of Life Institute", "The Future of Life Institute"],
+                                      "Future of Life Institute"), "Future of Life Institute")
+        self.assertEqual(display_name(["Octopus Energy ", "Octoenergy"], "Octopus Energy "), "Octopus Energy")
 
 
 class ImportMatchingTests(TestCase):
