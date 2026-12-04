@@ -289,6 +289,10 @@ class Job(models.Model):
 
     title = models.CharField(max_length=500)
     slug = models.SlugField(max_length=255, unique=True)
+    # Where applicants may live, resolved from the source's structured fields, the location label and
+    # residency sentences on every save (services.eligibility). eligibility_tokens is what filters query.
+    eligibility = models.JSONField(default=dict, blank=True)
+    eligibility_tokens = models.CharField(max_length=1000, blank=True, default="", db_default="", db_index=True)
     organization = models.ForeignKey(
         Organization, on_delete=models.CASCADE, related_name="jobs"
     )
@@ -453,6 +457,22 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.title} at {self.organization.name}"
+
+    ELIGIBILITY_INPUTS = {"location", "country", "description", "requirements", "raw_data", "source"}
+
+    def save(self, *args, **kwargs):
+        from jobs.services.eligibility import resolve
+        update_fields = kwargs.get("update_fields")
+        if update_fields is None or self.ELIGIBILITY_INPUTS & set(update_fields):
+            from jobs.services.eligibility import display_location
+            eligibility = resolve(self)
+            self.eligibility, self.eligibility_tokens = eligibility.as_json(), eligibility.tokens()
+            self.location = display_location(eligibility, self.location)
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "eligibility", "eligibility_tokens", "location"}
+        if (update_fields is None or "job_type" in update_fields) and self.job_type:
+            self.job_type = self.job_type.strip().lower().replace("_", "-").replace(" ", "-")
+        super().save(*args, **kwargs)
 
     def get_absolute_url(self):
         return reverse("jobs:job_detail", kwargs={"slug": self.slug})

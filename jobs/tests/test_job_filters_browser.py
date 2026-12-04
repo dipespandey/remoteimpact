@@ -174,7 +174,7 @@ class JobFiltersBrowserTests(StaticLiveServerTestCase):
                 ('salary_min=0&salary_max=1000000',[r['pk'] for r in self.rows]),
                 ('salary_min=NaN&salary_max=inf',[r['pk'] for r in self.rows]),
                 ('country=US',[r['pk'] for r in self.rows if r['country']=='USA']),
-                ('country=Europe',[]),
+                ('country=Europe',[r['pk'] for r in self.rows if r['country']=='Norway']),
             ]:
                 self.open(page,query);self.assert_rows(page,expected,query)
             for sort in ['salary-high','salary-low','date']:

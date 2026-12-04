@@ -72,5 +72,6 @@ class Command(BaseCommand):
         for job, country, reason in changes:
             raw = dict(job.raw_data or {})
             raw["country_correction"] = {"from": job.country, "to": country, "reason": reason, "at": now}
-            Job.objects.filter(pk=job.pk).update(country=country, raw_data=raw)
+            job.country, job.raw_data = country, raw
+            job.save(update_fields=["country", "raw_data"])
         self.stdout.write(self.style.SUCCESS(f"Applied {len(changes)} corrections."))

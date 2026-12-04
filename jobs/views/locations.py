@@ -104,10 +104,10 @@ def region_jobs(region):
     qs = Job.objects.filter(Job.availability_filter())
     location_terms = region.get("filter")
     if location_terms:
-        q = Q()
-        for term in location_terms:
-            q |= Q(location__icontains=term) | Q(country__icontains=term)
-        qs = qs.filter(q)
+        from jobs.services.eligibility import available_from
+
+        eligible = available_from(location_terms)
+        qs = qs.filter(eligible) if eligible is not None else qs.none()
     return qs
 
 

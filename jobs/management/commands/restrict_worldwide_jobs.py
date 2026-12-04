@@ -87,5 +87,6 @@ class Command(BaseCommand):
             raw = dict(job.raw_data or {})
             raw["country_evidence"] = {"previous": job.country, "quote": change["quote"], "method": "llm_grounded_v1",
                                        "at": timezone.now().isoformat()}
-            Job.objects.filter(pk=job.pk).update(country=change["country"], raw_data=raw)
+            job.country, job.raw_data = change["country"], raw
+            job.save(update_fields=["country", "raw_data"])
         self.stdout.write(f"applied {len(changes)}")

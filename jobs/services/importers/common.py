@@ -377,6 +377,9 @@ def _mark_job_seen(source: str, external_id: str, raw_data=None, payload=None) -
             if job and not staged_canary and not verification_blocks_listing(job.raw_data) and not _retired_duplicate_has_available_keeper(job):
                 updates["is_active"] = True
         Job.objects.filter(source=source, external_id=external_id).update(**updates)
+        if "raw_data" in updates:
+            from jobs.services.eligibility import refresh
+            refresh(Job.objects.filter(source=source, external_id=external_id))
     return False
 
 
