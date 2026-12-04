@@ -27,6 +27,16 @@ OLD_SLUG_REDIRECTS = {
 }
 
 
+def merged_into(slug):
+    """The organization an old, merged slug now belongs to, if any."""
+    from ..models import Organization, OrganizationRedirect
+
+    if Organization.objects.filter(slug=slug).exists():
+        return None
+    redirect_row = OrganizationRedirect.objects.select_related("organization").filter(old_slug=slug).first()
+    return redirect_row.organization if redirect_row else None
+
+
 @method_decorator(cache_public_page(120), name="dispatch")
 class OrganizationProfileView(FastJobPaginationMixin, ListView):
     """SEO-optimized profile page for an organization."""
@@ -48,6 +58,9 @@ class OrganizationProfileView(FastJobPaginationMixin, ListView):
         if slug in OLD_SLUG_REDIRECTS:
             new_slug = OLD_SLUG_REDIRECTS[slug]
             return redirect("jobs:organization_profile", slug=new_slug, permanent=True)
+        merged = merged_into(slug)
+        if merged:
+            return redirect("jobs:organization_profile", slug=merged.slug, permanent=True)
         return super().get(request, *args, **kwargs)
 
     def get_queryset(self):

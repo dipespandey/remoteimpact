@@ -2,6 +2,7 @@
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.db.models import F
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -62,6 +63,10 @@ def organization_logo(request, slug):
 
     logo = OrganizationLogo.objects.only("png").filter(organization__slug=slug).first()
     if logo is None:
+        from .organizations import merged_into
+        merged = merged_into(slug)
+        if merged:
+            return HttpResponseRedirect(reverse("jobs:organization_logo", args=[merged.slug]))
         return HttpResponse(status=404)
     response = HttpResponse(bytes(logo.png), content_type="image/png")
     response["Cache-Control"] = "public, max-age=2592000, immutable"

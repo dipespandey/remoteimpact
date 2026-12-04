@@ -22,6 +22,9 @@ class Organization(models.Model):
         REJECTED = "rejected", "Rejected"
 
     name = models.CharField(max_length=255)
+    # The name without case, punctuation, legal suffixes or a trailing acronym, so
+    # "FAR AI", "Far.Ai" and "FAR.AI" are one organization (organization_identity.name_key).
+    name_key = models.CharField(max_length=255, blank=True, default="", db_default="", db_index=True)
     slug = models.SlugField(max_length=255, unique=True)
     description = models.TextField(
         blank=True, help_text="Brief description of the organization"
@@ -149,6 +152,13 @@ class Organization(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        from jobs.services.organization_identity import name_key
+        self.name_key = name_key(self.name)
+        if kwargs.get("update_fields") is not None and "name" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "name_key"}
+        super().save(*args, **kwargs)
 
     @property
     def logo_src(self) -> str:
@@ -1877,6 +1887,18 @@ class JobDailyStat(models.Model):
 
     def __str__(self):
         return f"{self.job_id} {self.date}: {self.views} views, {self.apply_clicks} clicks"
+
+
+class OrganizationRedirect(models.Model):
+    """An organization merged into another: its old URLs and signed report links keep working."""
+
+    old_slug = models.SlugField(max_length=255, unique=True)
+    old_id = models.PositiveIntegerField(unique=True)
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="redirects")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.old_slug} -> {self.organization_id}"
 
 
 class JobSlugRedirect(models.Model):
