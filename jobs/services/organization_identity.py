@@ -53,15 +53,18 @@ def _repair(name):
 
 def display_name(names, preferred):
     """The cleanest spelling: no encoding damage or %20, words spaced, not all one case."""
+    names = [name.strip() for name in names]
+    preferred = preferred.strip()
     most_capitals = max(sum(c.isupper() for c in n) for n in names)
 
     def flaws(name):
         letters = [c for c in name if c.isalpha()]
-        squashed = " " not in name.strip() and len(name) > 8 and any(" " in other.strip() for other in names)
+        squashed = " " not in name and len(name) > 8 and any(" " in other for other in names)
         shouting = len(letters) > 7 and name.isupper()
+        # One word written with fewer capitals than another spelling: "Givedirectly" vs "GiveDirectly".
+        flattened = " " not in name and sum(c.isupper() for c in name) < most_capitals
         return (bool(_MOJIBAKE.search(name)) + ("%20" in name) + squashed + shouting + name.islower(),
-                sum(c.isupper() for c in name) < most_capitals,  # "Givedirectly" loses to "GiveDirectly"
-                name != preferred)
+                flattened, name != preferred)
     return _repair(min(names, key=flaws))
 
 
