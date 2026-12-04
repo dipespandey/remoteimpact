@@ -194,6 +194,15 @@ def selection_tokens(value):
     return set()
 
 
+def specific_to(values):
+    """Jobs restricted to (a region covering) these places rather than open worldwide; None when none apply."""
+    tokens = set().union(*(selection_tokens(v) for v in values)) - {WORLD_TOKEN} if values else set()
+    q = Q()
+    for token in sorted(tokens):
+        q |= Q(eligibility_tokens__contains=f" {token} ")
+    return q if tokens else None
+
+
 def available_from(values):
     """Jobs an applicant living in any of these places may apply to (None when no value is recognised)."""
     tokens = set().union(*(selection_tokens(v) for v in values)) if values else set()

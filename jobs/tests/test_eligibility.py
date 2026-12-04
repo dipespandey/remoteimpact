@@ -114,6 +114,19 @@ class FilterTests(TestCase):
         self.assertEqual(self.matching("USA"), {"us", "world"})
         self.assertEqual(self.matching("United States"), {"us", "world"})
 
+    def test_roles_for_the_place_come_before_worldwide_ones(self):
+        from datetime import timedelta
+        from django.http import QueryDict
+        from django.utils import timezone
+        Job.objects.filter(pk=self.jobs["world"].pk).update(posted_at=timezone.now())
+        Job.objects.filter(pk=self.jobs["de"].pk).update(posted_at=timezone.now() - timedelta(days=5))
+        query = QueryDict("country=Germany")
+        order = [job.pk for job in JobService.get_filtered_jobs(query)]
+        self.assertLess(order.index(self.jobs["de"].pk), order.index(self.jobs["world"].pk))
+        self.assertLess(order.index(self.jobs["eu"].pk), order.index(self.jobs["world"].pk))
+        unfiltered = [job.pk for job in JobService.get_filtered_jobs(QueryDict(""))]
+        self.assertLess(unfiltered.index(self.jobs["world"].pk), unfiltered.index(self.jobs["de"].pk))
+
     def test_region_and_worldwide_selections(self):
         self.assertEqual(self.matching("Europe"), {"de", "eu", "world"})
         self.assertEqual(self.matching("Africa"), {"kenya", "world"})
