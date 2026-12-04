@@ -70,6 +70,45 @@ def place(text):
     return Eligibility(RESTRICTED, frozenset(codes)) if codes else None
 
 
+REVIEW_REGIONS = {**{key: key for key in REGIONS}, **{key: key for key in REGION_ALIASES}}
+
+
+def listing_text(job):
+    """The plain listing text a review quotes from, whitespace collapsed."""
+    from django.utils.html import strip_tags
+    from html import unescape
+    text = " ".join(unescape(strip_tags(part or "")) for part in (job.description, job.requirements))
+    return " ".join(text.split())
+
+
+def text_hash(job):
+    import hashlib
+    return hashlib.sha256(listing_text(job).encode()).hexdigest()
+
+
+def make_review(job, scope, countries=(), regions=(), evidence="", onsite=False, method="manual"):
+    """A stored reading of the listing: where applicants may live, with the sentence that says so."""
+    from django.utils import timezone
+    codes = set(countries)
+    for region in regions:
+        codes |= {**REGIONS, **REGION_ALIASES}[region]
+    return {"version": 1, "scope": scope, "countries": sorted(codes), "evidence": evidence, "onsite": bool(onsite),
+            "method": method, "text_hash": text_hash(job), "reviewed_at": timezone.now().isoformat()}
+
+
+def _from_review(job, raw):
+    """A reviewer's reading, trusted only while the listing text is unchanged and the quote is still in it."""
+    review = raw.get("eligibility_review")
+    if not isinstance(review, dict) or review.get("version") != 1 or review.get("text_hash") != text_hash(job):
+        return None
+    evidence = " ".join(str(review.get("evidence") or "").split())
+    if review.get("scope") == WORLDWIDE and evidence and evidence in listing_text(job):
+        return Eligibility(WORLDWIDE, basis="listing review")
+    if review.get("scope") == RESTRICTED and review.get("countries") and evidence and evidence in listing_text(job):
+        return Eligibility(RESTRICTED, frozenset(review["countries"]), "listing review")
+    return None
+
+
 def _from_source(job):
     raw = job.raw_data if isinstance(job.raw_data, dict) else {}
     if job.source == "probablygood" and raw.get("locations"):
@@ -102,6 +141,9 @@ def resolve(job):
         found = place(job.location) or place(job.country)
         if found:
             return Eligibility(found.scope, found.countries, "location review")
+    found = _from_review(job, raw)
+    if found:
+        return found
     stated = schema_applicant_countries(job)  # an explicit residency sentence in the listing
     if stated:
         found = place(", ".join(stated)) or place(stated[0])
@@ -132,7 +174,7 @@ LABEL_REGIONS = (("eu", "EU"), ("europe", "Europe"), ("north america", "North Am
 # Bases where the source itself says where applicants may be, so a rewritten label can only make it truer.
 # A stored country alone is not that: it can be an office or primary country, and the label feeds the
 # structured data's applicantLocationRequirements.
-RELABEL_BASES = {"listing text", "source locations", "source remote zone", "source countries"}
+RELABEL_BASES = {"listing review", "listing text", "source locations", "source remote zone", "source countries"}
 
 
 def country_label(code):

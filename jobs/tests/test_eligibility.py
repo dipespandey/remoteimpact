@@ -132,3 +132,43 @@ class FilterTests(TestCase):
         self.assertEqual(self.matching("Africa"), {"kenya", "world"})
         self.assertEqual(self.matching("Global"), {"world"})
         self.assertEqual(self.matching("Atlantis"), set())
+
+
+class ReviewTests(TestCase):
+    def setUp(self):
+        org = Organization.objects.create(name="Org", slug="org")
+        self.job = Job.objects.create(title="Role", slug="role", organization=org, location="Remote",
+                                      description=DESCRIPTION + " Candidates must be legally   authorized to work in Canada or Mexico.")
+
+    def apply(self, rows):
+        import json, tempfile
+        from io import StringIO
+        from django.core.management import call_command
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
+            json.dump(rows, handle)
+        out = StringIO()
+        call_command("apply_eligibility_reviews", handle.name, "--apply", stdout=out)
+        self.job.refresh_from_db()
+        return out.getvalue()
+
+    def test_a_quoted_review_sets_eligibility_and_label(self):
+        out = self.apply([{"pk": self.job.pk, "scope": "restricted", "countries": ["CA", "MX"], "regions": [],
+                           "evidence": "Candidates must be legally authorized to work in Canada or Mexico.", "onsite": False}])
+        self.assertIn("'stored': 1", out)
+        self.assertEqual(self.job.eligibility, {"scope": RESTRICTED, "countries": ["CA", "MX"], "basis": "listing review"})
+        self.assertEqual(self.job.location, "Remote (Canada, Mexico)")
+
+    def test_a_quote_not_in_the_listing_is_rejected(self):
+        out = self.apply([{"pk": self.job.pk, "scope": "worldwide", "countries": [], "regions": [],
+                           "evidence": "Work from anywhere in the world."}])
+        self.assertIn("'rejected': 1", out)
+        self.assertEqual(self.job.eligibility["scope"], UNKNOWN)
+
+    def test_a_changed_listing_ignores_the_old_review(self):
+        self.apply([{"pk": self.job.pk, "scope": "restricted", "countries": ["CA"], "regions": ["latin america"],
+                     "evidence": "authorized to work in Canada or Mexico."}])
+        self.assertIn("BR", self.job.eligibility["countries"])
+        self.job.description = DESCRIPTION
+        self.job.location = "Remote"
+        self.job.save()
+        self.assertEqual(self.job.eligibility["scope"], UNKNOWN)
