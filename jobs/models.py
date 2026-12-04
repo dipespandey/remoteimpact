@@ -1860,7 +1860,8 @@ class JobDailyStat(models.Model):
     """Per-job engagement by day, reported back to employers.
 
     Views come from a client-side beacon (bots rarely run it); apply clicks from
-    the outbound redirect.
+    the outbound redirect. ai_views counts the views that arrived from an AI
+    assistant such as ChatGPT or Perplexity.
     """
 
     job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="daily_stats")
@@ -1868,6 +1869,7 @@ class JobDailyStat(models.Model):
     views = models.PositiveIntegerField(default=0)
     apply_clicks = models.PositiveIntegerField(default=0)
     scout_deliveries = models.PositiveIntegerField(default=0)
+    ai_views = models.PositiveIntegerField(default=0, db_default=0)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["job", "date"], name="unique_job_daily_stat")]

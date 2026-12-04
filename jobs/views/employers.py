@@ -16,6 +16,7 @@ from django.views.generic import TemplateView
 from ..models import ConsumerFunnelEvent, EmployerFunnelEvent, Job, JobDailyStat, Organization
 from ..services import job_stats
 from ..services.funnel import record_employer_event
+from ..services.hiring_areas import hiring_areas
 from ..services.job_service import JobService
 from ..services.employer_attribution import HEARD_FROM, heard_from_label, request_labels
 from ..services.payment_service import (
@@ -85,6 +86,7 @@ class EmployerLandingView(TemplateView):
                     "save_pct": round(100 - plan["price_cents"] * 100 / org_plans.individual_cost_cents(plan["role_cap"]))}
                    for tier, plan in org_plans.PLANS.items()],
             enterprise_from=org_plans.ENTERPRISE["from_price_cents"] // 100,
+            areas=hiring_areas(),
         )
         return context
 
@@ -237,6 +239,7 @@ class EmployerReportView(TemplateView):
                 "views": row.get("views") or 0,
                 "apply_clicks": row.get("apply_clicks") or 0,
                 "scout_deliveries": row.get("scout_deliveries") or 0,
+                "ai_views": row.get("ai_views") or 0,
             })
         rows.sort(key=lambda r: (r["views"] + 3 * r["apply_clicks"]), reverse=True)
         context.update(
@@ -245,6 +248,7 @@ class EmployerReportView(TemplateView):
             total_views=sum(r["views"] for r in rows),
             total_clicks=sum(r["apply_clicks"] for r in rows),
             total_deliveries=sum(r["scout_deliveries"] for r in rows),
+            total_ai_views=sum(r["ai_views"] for r in rows),
             feature_price=FEATURE_PRICE_USD_CENTS // 100,
             feature_days=FEATURE_DURATION_DAYS,
             audience=audience_stats(),
@@ -274,7 +278,10 @@ class ClaimOrganizationView(TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context.update(organization=self.organization, sent=self.request.GET.get("sent") == "1")
+        live = list(JobService.get_available_jobs().filter(organization=self.organization).values_list("pk", flat=True)[:200])
+        rows = job_stats.totals(live).values()
+        context.update(organization=self.organization, sent=self.request.GET.get("sent") == "1", live_roles=len(live),
+                       views_30d=sum(r["views"] or 0 for r in rows), ai_views_30d=sum(r["ai_views"] or 0 for r in rows))
         return context
 
     def post(self, request, *args, **kwargs):

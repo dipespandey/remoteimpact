@@ -23,6 +23,30 @@
   </p>
 </section>
 
+<section class="container section pt-0 sm:pt-0" id="areas" aria-labelledby="areas-heading">
+  <div class="max-w-2xl px-1">
+    <h2 id="areas-heading" class="section-title">Hiring in climate, AI safety or global health</h2>
+    <p class="mt-1 text-sm text-muted-foreground">These are the areas with the most roles on Remote Impact. People come here to browse them, so a role you post sits next to similar work.</p>
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-3">
+    {% with area=areas.climate %}<article class="card p-5 sm:p-6">
+      <h3 class="text-base font-semibold text-foreground">{{ area.label }}</h3>
+      <p class="mt-2 text-sm text-muted-foreground"><span class="font-medium tabular-nums text-foreground">{{ area.roles|intcomma }}</span> open remote roles from <span class="tabular-nums">{{ area.organizations|intcomma }}</span> organizations, including <span class="tabular-nums">{{ area.engineering_roles|intcomma }}</span> engineering and data roles at climate tech companies and nonprofits.</p>
+      <a class="mt-4 inline-block text-sm font-medium text-foreground underline decoration-border hover:decoration-foreground" href="{% url 'jobs:category_landing' area.category %}">See the climate roles we list</a>
+    </article>{% endwith %}
+    {% with area=areas.ai_safety %}<article class="card p-5 sm:p-6">
+      <h3 class="text-base font-semibold text-foreground">{{ area.label }}</h3>
+      <p class="mt-2 text-sm text-muted-foreground"><span class="font-medium tabular-nums text-foreground">{{ area.roles|intcomma }}</span> open remote roles from <span class="tabular-nums">{{ area.organizations|intcomma }}</span> organizations: research, evaluations, policy and operations at labs, institutes and nonprofits.</p>
+      <a class="mt-4 inline-block text-sm font-medium text-foreground underline decoration-border hover:decoration-foreground" href="{% url 'jobs:category_landing' area.category %}">See the AI safety roles we list</a>
+    </article>{% endwith %}
+    {% with area=areas.global_health %}<article class="card p-5 sm:p-6">
+      <h3 class="text-base font-semibold text-foreground">{{ area.label }}</h3>
+      <p class="mt-2 text-sm text-muted-foreground"><span class="font-medium tabular-nums text-foreground">{{ area.roles|intcomma }}</span> open remote roles from <span class="tabular-nums">{{ area.organizations|intcomma }}</span> organizations, from global health charities to pandemic preparedness.</p>
+      <a class="mt-4 inline-block text-sm font-medium text-foreground underline decoration-border hover:decoration-foreground" href="{% url 'jobs:category_landing' area.category %}">See the global health roles we list</a>
+    </article>{% endwith %}
+  </div>
+</section>
+
 <section class="container section pt-0 sm:pt-0" id="pricing">
   <div class="max-w-2xl px-1">
     <h2 class="section-title">Pricing</h2>
@@ -107,6 +131,8 @@
     <h2 class="section-title px-1">Questions</h2>
     <dl class="space-y-5 text-sm">
       <div><dt class="font-semibold">Where should I post a remote nonprofit job?</dt><dd class="mt-1 text-muted-foreground">Post where the people you want are already looking, and most teams use two or three boards. Idealist is the largest general nonprofit board. 80,000 Hours lists roles it selects at high-impact organizations, and Climatebase focuses on climate. Remote Impact lists only remote roles, across climate, global health, AI safety, animal welfare and other impact areas, so it suits a role that can be done from anywhere or from a stated set of countries. <a class="font-medium text-foreground underline decoration-border hover:decoration-foreground" href="{% url 'jobs:employers_where_to_post' %}">Compare prices and focus across boards</a>.</dd></div>
+      <div><dt class="font-semibold">Where should a climate tech company post a remote engineering job?</dt><dd class="mt-1 text-muted-foreground">Climate boards such as Climatebase and Green Jobs Board reach people who want climate work, and general remote boards such as We Work Remotely reach remote engineers in any field. Remote Impact covers both: it lists only remote roles, including {{ areas.climate.roles|intcomma }} open climate and clean-energy roles, {{ areas.climate.engineering_roles|intcomma }} of them engineering or data roles. Posting a role costs ${{ post_price }} for {{ post_days }} days.</dd></div>
+      <div><dt class="font-semibold">Where should an AI safety organization post a remote job?</dt><dd class="mt-1 text-muted-foreground">AI Safety Careers and the 80,000 Hours job board are free and reach people already in the field; 80,000 Hours chooses which roles it lists. Remote Impact lists {{ areas.ai_safety.roles|intcomma }} open AI safety and governance roles alongside climate and global health work, so it also reaches people moving into AI safety from other impact areas. Posting costs ${{ post_price }}, and featuring a role we already list costs ${{ feature_price }}.</dd></div>
       <div><dt class="font-semibold">Who is Remote Impact not right for?</dt><dd class="mt-1 text-muted-foreground">Roles that need someone in an office, even part of the week. We only list remote roles, so a local or general board will reach those candidates better.</dd></div>
       <div><dt class="font-semibold">How much does it cost to post a remote nonprofit job?</dt><dd class="mt-1 text-muted-foreground">A new featured posting costs ${{ post_price }} for {{ post_days }} days. If the role is already listed on Remote Impact, featuring it costs ${{ feature_price }} for {{ feature_days }} days. These individual purchases are one-time payments; organization plans are separate monthly subscriptions.</dd></div>
       <div><dt class="font-semibold">What should I include in a remote nonprofit job posting?</dt><dd class="mt-1 text-muted-foreground">Include the role's responsibilities, required experience, compensation, application instructions and deadline if you have one. State where applicants may live, any work-authorization or time-zone requirements, and whether travel is required. A remote label alone does not establish worldwide eligibility.</dd></div>
