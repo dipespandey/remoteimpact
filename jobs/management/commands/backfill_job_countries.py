@@ -27,7 +27,8 @@ class Command(BaseCommand):
             if country:
                 updated += 1
                 if not options["dry_run"]:
-                    Job.objects.filter(pk=job.pk).update(country=country)
+                    job.country = country
+                    job.save(update_fields=["country"])
             else:
                 skipped += 1
 

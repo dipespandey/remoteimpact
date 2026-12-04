@@ -108,6 +108,8 @@ class JobListOrderingTest(TestCase):
         compute.return_value = [SimpleNamespace(job=older)]
         # Both rows fit this country filter; only one is in the personal match pool.
         Job.objects.filter(pk__in=[older.pk, newer.pk]).update(country="United States")
+        from jobs.services.eligibility import refresh
+        refresh(Job.objects.filter(pk__in=[older.pk, newer.pk]))
         response = self.client.get(reverse("jobs:job_list"), {"sort": "best-match", "country": "United States"},
                                    HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual([job.pk for job in response.context["jobs"]], [older.pk, newer.pk])
