@@ -35,6 +35,7 @@ class JobService:
         jobs = JobService.get_available_jobs().select_related(
             "organization", "category"
         )
+        specific = None  # with a location filter, roles for that place rank above worldwide ones
 
         # Category - support multiple selections
         # Use getlist if available (QueryDict), otherwise get single value
@@ -81,8 +82,11 @@ class JobService:
             # Roles open to applicants living in any selected place, including roles open worldwide.
             from .eligibility import available_from
 
+            from .eligibility import specific_to
+
             eligible = available_from(countries[:40])
             jobs = jobs.filter(eligible) if eligible is not None else jobs.none()
+            specific = specific_to(countries[:40])
 
         # "Has salary listed" filter - only show jobs with actual salary data
         if filters.get("has_salary"):
@@ -218,12 +222,12 @@ class JobService:
             return JobService._collapse_location_variants(jobs) if collapse_variants else jobs
 
         if not collapse_variants:
-            return JobService._order_jobs(jobs, sort, interleave=False)
+            return JobService._order_jobs(jobs, sort, interleave=False, first=specific)
         jobs = JobService._collapse_location_variants(jobs)
 
         # The public feed is a chronological feed. Personalization belongs on
         # My Matches, and featured status must not make stale roles look new.
-        return JobService._order_jobs(jobs, sort, interleave=True)
+        return JobService._order_jobs(jobs, sort, interleave=True, first=specific)
 
     @staticmethod
     def count_openings(jobs=None) -> int:
@@ -285,7 +289,17 @@ class JobService:
         )
 
     @staticmethod
-    def _order_jobs(queryset, sort, interleave=False):
+    def _order_jobs(queryset, sort, interleave=False, first=None):
+        """Order by sort; when `first` is given, rows matching it come before the rest, each in that order."""
+        ordered = JobService._order_by_sort(queryset, sort, interleave)
+        if first is None:
+            return ordered
+        from django.db.models import Case, IntegerField, Value, When
+        return ordered.annotate(_first=Case(When(first, then=Value(0)), default=Value(1), output_field=IntegerField())
+                                ).order_by("_first", *ordered.query.order_by)
+
+    @staticmethod
+    def _order_by_sort(queryset, sort, interleave=False):
         if sort == "salary-high":
             return queryset.order_by(
                 Coalesce("salary_max", "salary_min").desc(nulls_last=True),
