@@ -859,6 +859,9 @@ def _upsert_job(payload: Dict, *, create_only: bool = False) -> Tuple[Job, bool]
         for key in ("quality_enrichment", "source_page_enrichment", "source_verification", "last_stale_check", "crawl_error", "ats", "ats_check"):
             if key in old_raw and key not in incoming_raw and (same_destination or key == "quality_enrichment"):
                 incoming_raw[key] = old_raw[key]
+        if isinstance(old_raw.get("eligibility_review"), dict) and "eligibility_review" not in incoming_raw:
+            # Kept as written; services.eligibility ignores it once the listing text changes.
+            incoming_raw["eligibility_review"] = old_raw["eligibility_review"]
         if "job_facts" not in incoming_raw and isinstance(old_raw.get("job_facts"), dict):
             from jobs.services.job_facts import source_description, source_hash
             old_facts = old_raw["job_facts"]
