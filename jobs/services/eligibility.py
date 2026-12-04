@@ -129,8 +129,10 @@ SHORT_NAMES = {"US": "US", "GB": "UK", "AE": "UAE", "KR": "South Korea", "CZ": "
 LABEL_REGIONS = (("eu", "EU"), ("europe", "Europe"), ("north america", "North America"), ("latin america", "Latin America"),
                  ("south america", "South America"), ("africa", "Africa"), ("sub-saharan africa", "Sub-Saharan Africa"),
                  ("middle east", "Middle East"), ("asia", "Asia"), ("apac", "Asia Pacific"), ("emea", "EMEA"))
-# Bases where the label came from somewhere other than the label itself, so a rewrite can only make it truer.
-RELABEL_BASES = {"listing text", "source locations", "source remote zone", "source countries", "country field"}
+# Bases where the source itself says where applicants may be, so a rewritten label can only make it truer.
+# A stored country alone is not that: it can be an office or primary country, and the label feeds the
+# structured data's applicantLocationRequirements.
+RELABEL_BASES = {"listing text", "source locations", "source remote zone", "source countries"}
 
 
 def country_label(code):

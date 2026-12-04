@@ -73,7 +73,7 @@ class ResolveTests(TestCase):
         self.assertEqual(two.location, "Remote (UK, US)")
         world = self.job(source="probablygood", location="Remote", raw_data={"locations": [{"country": "Global"}]})
         self.assertEqual(world.location, "Remote (Worldwide)")
-        self.assertEqual(self.job(location="Remote", country="Poland").location, "Remote (Poland)")
+        self.assertEqual(self.job(location="Remote", country="Poland").location, "Remote")
         city = self.job(source="climatebase", location="Hackensack, NJ, US", raw_data={"countries": ["United States"]})
         self.assertEqual(city.location, "Hackensack, NJ, US")
         self.assertEqual(self.job(location="Remote (EU)").location, "Remote (EU)")
