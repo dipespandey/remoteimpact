@@ -41,12 +41,14 @@ class UnavailableJobPublicationTests(TestCase):
             application_url='https://example.com/historical-application', **fields)
         current = Job.objects.create(title='Current role', slug='current-recovery', **fields)
         response = self.client.get(reverse('jobs:job_detail', args=[closed.slug]))
-        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.status_code, 410)
         soup = BeautifulSoup(response.content, 'html.parser')
         self.assertEqual(soup.find('meta', attrs={'name': 'robots'})['content'], 'noindex, follow')
         schemas = [json.loads(script.string) for script in soup.find_all('script', type='application/ld+json')]
         self.assertFalse(any(schema.get('@type') == 'JobPosting' for schema in schemas))
         self.assertIsNotNone(soup.find('a', href='#similar-roles-heading'))
         self.assertIsNotNone(soup.find(id='similar-roles-heading'))
+        self.assertEqual(self.client.get(reverse('jobs:job_detail', args=[current.slug])).status_code, 200)
         self.assertIsNotNone(soup.find('a', href=current.get_absolute_url()))
         self.assertIsNone(soup.find('a', href=closed.application_url))
+

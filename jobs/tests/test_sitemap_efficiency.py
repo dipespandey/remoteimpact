@@ -87,3 +87,24 @@ class SitemapEfficiencyTests(TestCase):
             response = self.client.get("/sitemap-keywords.xml")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"<urlset", response.content)
+
+
+class JobSitemapLastmodTests(TestCase):
+    def test_import_sightings_do_not_move_a_jobs_lastmod(self):
+        from django.core.cache import cache
+        from jobs.sitemaps import JobSitemap
+        cache.clear()
+        org = Organization.objects.create(name='Lastmod Employer', slug='lastmod-employer')
+        category = Category.objects.create(name='Health', slug='lastmod-health')
+        posted = timezone.now() - timedelta(days=5)
+        job = Job.objects.create(title='Analyst', slug='lastmod-analyst', organization=org,
+            category=category, source='manual', posted_at=posted)
+        Job.objects.filter(pk=job.pk).update(updated_at=timezone.now())
+
+        shard = self.client.get('/sitemap-jobs-1.xml').content.decode()
+        self.assertIn(f'<lastmod>{posted.date().isoformat()}</lastmod>', shard)
+        self.assertEqual(JobSitemap().lastmod(Job.objects.get(pk=job.pk)), posted)
+
+        edited = timezone.now() - timedelta(days=1)
+        Job.objects.filter(pk=job.pk).update(edited_at=edited)
+        self.assertEqual(JobSitemap().lastmod(Job.objects.get(pk=job.pk)), edited)

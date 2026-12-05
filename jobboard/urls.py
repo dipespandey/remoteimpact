@@ -526,7 +526,7 @@ def job_sitemap_page(request, page: int):
     if page < 1:
         return HttpResponse(status=404)
 
-    cache_key = f"seo:sitemap:jobs:{page}:v3"
+    cache_key = f"seo:sitemap:jobs:{page}:v4"
     cached = cache.get(cache_key)
     if cached:
         return _xml_response(cached)
@@ -534,7 +534,7 @@ def job_sitemap_page(request, page: int):
     offset = (page - 1) * JOB_SITEMAP_PAGE_SIZE
     jobs = list(
         canonical_sitemap_jobs()
-        .only("slug", "updated_at", "posted_at")
+        .only("slug", "updated_at", "posted_at", "edited_at")
         .order_by("-posted_at", "-id")[offset: offset + JOB_SITEMAP_PAGE_SIZE]
     )
     if not jobs:
@@ -544,7 +544,7 @@ def job_sitemap_page(request, page: int):
     url_rows = []
     for job in jobs:
         loc = f"{site_url}{reverse('jobs:job_detail', kwargs={'slug': job.slug})}"
-        lastmod = (job.updated_at or job.posted_at).date().isoformat()
+        lastmod = job.content_modified_at.date().isoformat()
         url_rows.append(
             "  <url>"
             f"<loc>{xml_escape(loc)}</loc>"

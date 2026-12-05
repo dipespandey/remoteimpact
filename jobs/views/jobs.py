@@ -364,6 +364,10 @@ class JobDetailView(DetailView):
                     job__in=self._available_queryset()).select_related('job').first()
                 if moved and moved.job_id != self.object.pk:
                     return redirect(moved.job.get_absolute_url(), permanent=True)
+            if response.context_data['job_closed']:
+                # Google keeps re-fetching noindexed 200s; 410 tells it the URL is gone.
+                # People still get the page with similar open roles.
+                response.status_code = 410
             return response
         except Http404:
             # Fallback: check if this is an old slug and redirect to new one
@@ -402,9 +406,8 @@ class JobDetailView(DetailView):
         context['non_opening_listing'] = non_opening(self.object.title, self.object.application_url) or source_non_opening(
             self.object.source, self.object.raw_data)
         context["feature_trial"] = self.object.is_sponsored and is_trial(self.object)
-        context["job_available"] = not context['non_opening_listing'] and self._available_queryset().filter(
-            pk=self.object.pk
-        ).exists()
+        context["job_closed"] = not self._available_queryset().filter(pk=self.object.pk).exists()
+        context["job_available"] = not context['non_opening_listing'] and not context["job_closed"]
 
         from ..services.job_quality import safe_application_destination
         from ..services.seo_identity import job_detail_identity
