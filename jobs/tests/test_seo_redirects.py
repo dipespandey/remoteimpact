@@ -74,8 +74,7 @@ class StandardIconRedirectTests(TestCase):
         keep.is_active = False
         keep.save(update_fields=['is_active'])
         response = self.client.get(old.get_absolute_url())
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'noindex, follow')
+        self.assertContains(response, 'noindex, follow', status_code=410)
 
     def test_home_scout_launcher_has_a_single_line_prompt(self):
         response = self.client.get("/")

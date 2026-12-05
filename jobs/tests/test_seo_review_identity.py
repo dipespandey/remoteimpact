@@ -28,7 +28,7 @@ class SeoIdentityTests(TestCase):
         self.assertNotIn('applicantLocationRequirements', data)
         job.is_active = False; job.save()
         response = self.client.get(job.get_absolute_url())
-        self.assertNotContains(response, '"@type": "JobPosting"')
+        self.assertNotContains(response, '"@type": "JobPosting"', status_code=410)
 
     def test_seven_aliases_redirect_directly_and_preserve_query(self):
         for slug in IMPACT_PAGE_ALIASES:

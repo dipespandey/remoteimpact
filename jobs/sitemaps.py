@@ -47,7 +47,7 @@ class JobSitemap(Sitemap):
         return reverse('jobs:job_detail', args=[obj.slug])
 
     def lastmod(self, obj):
-        return obj.updated_at
+        return obj.content_modified_at
 
 
 class ApplicationGuidesSitemap(Sitemap):

@@ -51,7 +51,7 @@ class AvailabilityPolicyTests(TestCase):
                 self.assertEqual(seo_visible_jobs().filter(pk=job.pk).exists(), expected)
                 self.assertEqual(JobDetailView._available_queryset().filter(pk=job.pk).exists(), expected)
                 response = self.client.get(reverse('jobs:job_detail', args=[job.slug]))
-                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.status_code, 200 if expected else 410)
                 self.assertEqual(response.context['job_available'], expected)
                 self.assertEqual('"@type": "JobPosting"' in response.content.decode(), expected)
 

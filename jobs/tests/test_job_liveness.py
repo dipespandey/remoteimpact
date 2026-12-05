@@ -154,7 +154,7 @@ class VerifyAtsJobsCommandTests(TestCase):
         response = self.client.get(reverse("jobs:job_detail", kwargs={"slug": "open-role"}))
         self.assertContains(response, "Confirmed open on Acme Climate's own job board")
         response = self.client.get(reverse("jobs:job_detail", kwargs={"slug": "closed-role"}))
-        self.assertContains(response, "Acme Climate has closed this role")
+        self.assertContains(response, "Acme Climate has closed this role", status_code=410)
 
 
 class FeedRetirementTests(TestCase):

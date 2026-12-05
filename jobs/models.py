@@ -522,6 +522,11 @@ class Job(models.Model):
         return models.Q(featured_until__gt=now or timezone.now())
 
     @property
+    def content_modified_at(self):
+        """When the visible posting last changed; imports touch updated_at every time they see a job."""
+        return max(filter(None, (self.posted_at, self.edited_at)), default=self.updated_at)
+
+    @property
     def is_available(self):
         from datetime import timedelta
 

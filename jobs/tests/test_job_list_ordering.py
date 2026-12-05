@@ -461,11 +461,11 @@ class JobDetailAvailabilityTest(TestCase):
 
         response = self.client.get(reverse("jobs:job_detail", args=[job.slug]))
 
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'content="noindex, follow"')
-        self.assertContains(response, "This listing is no longer available on Remote Impact")
-        self.assertNotContains(response, '"@type": "JobPosting"')
-        self.assertNotContains(response, "Apply on company site")
+        self.assertEqual(response.status_code, 410)
+        self.assertContains(response, 'content="noindex, follow"', status_code=410)
+        self.assertContains(response, "This listing is no longer available on Remote Impact", status_code=410)
+        self.assertNotContains(response, '"@type": "JobPosting"', status_code=410)
+        self.assertNotContains(response, "Apply on company site", status_code=410)
 
     def test_active_job_remains_indexable_with_job_schema(self):
         job = Job.objects.create(
