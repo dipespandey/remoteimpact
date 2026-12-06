@@ -5,17 +5,28 @@
         <p class="mt-1 leading-6">Use the original source to check its services, eligibility and availability.</p>
         {% else %}
         <h2 class="font-semibold">This listing is no longer available on Remote Impact</h2>
-        <p class="mt-1 leading-6">The description is kept for reference. Explore current opportunities instead.</p>
+        <p class="mt-1 leading-6">The description is kept for reference. Get open roles like this one instead.</p>
+        {% if user.is_authenticated %}
+        <a href="{% url 'jobs:job_alerts' %}?intent=Remote%20{{ job.title|urlencode }}%20roles%20similar%20to%20this%20one&amp;source=closed_job" class="btn btn-primary btn-sm mt-3">Find roles like this</a>
+        {% else %}
+        <form method="post" action="{% url 'jobs:job_scout_preview' %}" data-scout-loading class="mt-2 max-w-md">
+            <input type="hidden" name="intent" value="Remote {{ job.title }} roles similar to this one">
+            <input type="hidden" name="source" value="closed_job">
+            <input type="hidden" name="similar_to" value="{{ job.pk }}">
+            {% include 'jobs/_scout_composer_contact.html' with contact_prefix='closed-job' %}
+            <button type="submit" class="btn btn-primary btn-sm mt-4">Show roles like this</button>
+        </form>
+        {% endif %}
         {% endif %}
         <div class="mt-3 flex flex-wrap gap-2">
             {% if non_opening_listing and safe_application_url %}
             <a href="{{ safe_application_url }}" target="_blank" rel="noopener nofollow" class="btn btn-primary btn-sm">View original resource</a>
             {% endif %}
             {% if related_jobs %}
-            <a href="#similar-roles-heading" class="btn btn-primary btn-sm">See current opportunities</a>
+            <a href="#similar-roles-heading" class="btn {% if non_opening_listing %}btn-primary{% else %}btn-outline{% endif %} btn-sm">See current opportunities</a>
             <a href="{% url 'jobs:job_list' %}" class="btn btn-ghost btn-sm">Browse all jobs</a>
             {% else %}
-            <a href="{% url 'jobs:job_list' %}" class="btn btn-primary btn-sm">Browse current jobs</a>
+            <a href="{% url 'jobs:job_list' %}" class="btn {% if non_opening_listing %}btn-primary{% else %}btn-outline{% endif %} btn-sm">Browse current jobs</a>
             {% endif %}
         </div>
     </div>

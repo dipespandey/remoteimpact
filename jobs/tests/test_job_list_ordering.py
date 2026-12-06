@@ -466,6 +466,25 @@ class JobDetailAvailabilityTest(TestCase):
         self.assertContains(response, "This listing is no longer available on Remote Impact", status_code=410)
         self.assertNotContains(response, '"@type": "JobPosting"', status_code=410)
         self.assertNotContains(response, "Apply on company site", status_code=410)
+        # Visitors who wanted this role can ask for open ones like it, with their email if they choose.
+        self.assertContains(response, "source=closed_job", status_code=410)
+        from allauth.socialaccount.models import SocialApp
+        from django.contrib.sites.models import Site
+        for provider, provider_id in (("google", ""), ("openid_connect", "linkedin")):
+            SocialApp.objects.create(provider=provider, provider_id=provider_id, name=provider,
+                                     client_id="x", secret="y").sites.add(Site.objects.get_current())
+        self.client.logout()
+        response = self.client.get(reverse("jobs:job_detail", args=[job.slug]))
+        self.assertContains(response, '<input type="hidden" name="source" value="closed_job">', status_code=410)
+        self.assertContains(response, f'<input type="hidden" name="similar_to" value="{job.pk}">', status_code=410)
+        self.assertContains(response, 'name="contact_consent"', status_code=410)
+
+        preview = self.client.post(reverse("jobs:job_scout_preview"), {
+            "intent": "Remote Closed Engineer roles similar to this one", "source": "closed_job", "similar_to": str(job.pk),
+        })
+        self.assertEqual(preview.status_code, 302)
+        self.assertIn(f"similar_to={job.pk}", preview["Location"])
+        self.assertIn("source=closed_job", preview["Location"])
 
     def test_active_job_remains_indexable_with_job_schema(self):
         job = Job.objects.create(
