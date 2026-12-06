@@ -235,7 +235,14 @@ try:
             link_signup(request, user, kwargs.get('sociallogin'))
         except Exception:
             logger.warning('Scout signup attribution unavailable')
-        attribution = request.session.get("acquisition_attribution", {})
+        stored = request.session.get("acquisition_attribution", {})
+        attribution = {
+            key: value
+            for key, value in (stored.items() if isinstance(stored, dict) else ())
+            if key in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "source")
+        }
+        if request.session.get("signup_from"):
+            attribution["signup_from"] = str(request.session["signup_from"])[:80]
         if attribution:
             try:
                 from jobs.models import ConsumerFunnelEvent
@@ -249,11 +256,7 @@ try:
                     },
                 )
                 metadata = dict(event.metadata or {})
-                metadata.update({
-                    key: value
-                    for key, value in attribution.items()
-                    if key in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "source")
-                })
+                metadata.update(attribution)
                 event.metadata = metadata
                 event.save(update_fields=["metadata"])
             except Exception as e:

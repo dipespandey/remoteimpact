@@ -92,9 +92,10 @@ class Command(BaseCommand):
             self.stdout.write(f"{label:<24} {value:>7}")
 
         if options["by_source"]:
-            source_counts = Counter()
+            source_counts, page_counts = Counter(), Counter()
             for event in period_events.filter(event=ConsumerFunnelEvent.Event.ACCOUNT_CREATED).only("metadata"):
                 metadata = event.metadata or {}
+                page_counts[str(metadata.get("signup_from") or "not recorded")] += 1
                 source = (
                     metadata.get("utm_source")
                     or metadata.get("source")
@@ -105,6 +106,10 @@ class Command(BaseCommand):
             self.stdout.write("Recorded signup event sources (not organic attribution)")
             for source, total in source_counts.most_common():
                 self.stdout.write(f"{source:<24} {total:>7}")
+            self.stdout.write("")
+            self.stdout.write("Page signup started from")
+            for page, total in page_counts.most_common():
+                self.stdout.write(f"{page:<32} {total:>7}")
 
         def rate(numerator, denominator):
             return f"{100 * numerator / denominator:.2f}%" if denominator else "n/a"
