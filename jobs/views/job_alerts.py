@@ -575,6 +575,7 @@ class JobScoutSignupStartView(View):
         if parsed_next.scheme or parsed_next.netloc or parsed_next.path != reverse("jobs:job_alerts"):
             next_path = reverse("jobs:job_alerts")
         source = " ".join(request.GET.get("source", "scout_preview").split())[:80]
+        provider = "google" if request.GET.get("provider") == "google" else ""
         token = parse_qs(urlsplit(next_path).query).get('scout_flow', [''])[0]
         flow = scout_funnel.get_flow(request, token) if token else None
         scout_funnel.prepare_signup(request, flow)
@@ -588,13 +589,12 @@ class JobScoutSignupStartView(View):
             handoff_digest = hashlib.sha256(next_path.encode("utf-8")).hexdigest()[:16]
             record_consumer_event(
                 ConsumerFunnelEvent.Event.SCOUT_SIGNUP_STARTED,
-                metadata={"source": source, **scout_funnel.metadata(flow),
+                metadata={"source": source, **scout_funnel.metadata(flow), "provider": provider or "email",
                           "signal": "unverified_request", "method": "GET", "tracking_version": 3},
                 dedupe_key=f"scout-signup-flow:{flow['id']}" if flow else f"scout-signup-start:{request.session.session_key}:{handoff_digest}",
             )
-        return redirect(
-            f"{reverse('account_signup')}?{urlencode({'next': next_path})}"
-        )
+        entry = reverse("google_login") if provider == "google" else reverse("account_signup")
+        return redirect(f"{entry}?{urlencode({'next': next_path})}")
 
 
 class JobAlertCreateView(LoginRequiredMixin, CreateView):

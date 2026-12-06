@@ -771,7 +771,7 @@ class JobScoutFlowTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["intent"], intent)
         self.assertEqual(response.context["preview_jobs"], [self.job])
-        self.assertContains(response, "Continue to my free Scout")
+        self.assertContains(response, "Continue with Google")
         self.assertIn("/alerts/?intent=", response.context["next_path"])
         self.assertEqual(
             ConsumerFunnelEvent.objects.filter(
@@ -794,8 +794,26 @@ class JobScoutFlowTest(TestCase):
             ConsumerFunnelEvent.objects.filter(
                 event=ConsumerFunnelEvent.Event.SCOUT_SIGNUP_STARTED,
                 metadata__source="home_hero",
+                metadata__provider="email",
             ).exists()
         )
+
+        google_start = self.client.get(
+            reverse("jobs:job_scout_signup_start"),
+            {"next": response.context["next_path"], "source": "home_hero", "provider": "google"},
+            HTTP_USER_AGENT="Mozilla/5.0",
+        )
+        self.assertRedirects(
+            google_start,
+            f"{reverse('google_login')}?{urlencode({'next': response.context['next_path']})}",
+            fetch_redirect_response=False,
+        )
+
+        unsafe = self.client.get(
+            reverse("jobs:job_scout_signup_start"), {"next": "https://example.com", "provider": "google"}
+        )
+        self.assertTrue(unsafe.url.startswith(reverse("google_login")))
+        self.assertIn("next=%2Falerts%2F", unsafe.url)
 
         unsafe = self.client.get(
             reverse("jobs:job_scout_signup_start"), {"next": "https://example.com"}
