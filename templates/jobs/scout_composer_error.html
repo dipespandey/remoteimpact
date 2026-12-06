@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load csp static %}
 {% block title %}Check your Scout details — Remote Impact{% endblock %}
 {% block content %}
 <section class="container py-8">
@@ -10,4 +11,5 @@
     <button type="submit" class="btn btn-primary">Preview my best matches</button>
   </form>
 </section>
+{% csp_script %}<script defer src="{% static 'scout-contact.js' %}"></script>{% endcsp_script %}
 {% endblock %}

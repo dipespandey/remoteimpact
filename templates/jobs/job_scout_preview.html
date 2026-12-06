@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load csp %}
+{% load csp static %}
 
 {% load job_extras %}
 {% block title %}Your Job Scout Preview - Remote Impact{% endblock %}
@@ -165,6 +165,7 @@
                     </label>
                     <button type="submit" class="btn btn-outline btn-block" data-track="scout_contact_submit">Save my preference</button>
                 </form>
+                {% csp_script %}<script defer src="{% static 'scout-contact.js' %}"></script>{% endcsp_script %}
             </div>
             {% endif %}
             <p class="help mt-4">Your brief may be sent to an AI provider for interpretation. Avoid sensitive personal details. <a href="{% url 'jobs:privacy' %}" class="underline">Privacy details</a>.</p>
