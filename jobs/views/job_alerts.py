@@ -256,7 +256,10 @@ class JobScoutPreviewView(TemplateView):
         flow, _ = scout_funnel.start_flow(request, intent, source)
         if form.cleaned_data.get("email"):
             ScoutContactCaptureView().capture(request, flow, form)
-        return redirect(f"{reverse('jobs:job_scout_preview')}?{urlencode({'intent': intent, 'source': source, 'scout_flow': flow['id']})}")
+        query = {'intent': intent, 'source': source, 'scout_flow': flow['id']}
+        if seed := seed_job_id(request.POST.get("similar_to", "")):
+            query['similar_to'] = seed
+        return redirect(f"{reverse('jobs:job_scout_preview')}?{urlencode(query)}")
 
     def get(self, request, *args, **kwargs):
         if DECLARED_CRAWLER.search(request.META.get("HTTP_USER_AGENT", "")):
