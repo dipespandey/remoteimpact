@@ -425,7 +425,7 @@ class ScoutContactForm(forms.Form):
             else:
                 raise forms.ValidationError("Enter an email address and choose a follow-up preference.")
         elif not contact_consent and not marketing_opt_in:
-            raise forms.ValidationError("Choose how you would like us to use your email.")
+            self.add_error("contact_consent", "Tick at least one box so we know how to use your email.")
         return cleaned
 
 

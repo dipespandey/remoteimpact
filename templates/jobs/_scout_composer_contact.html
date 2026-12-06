@@ -1,4 +1,4 @@
-<div class="mt-4">
+{% load csp static %}<div class="mt-4">
   <label for="{{ contact_prefix }}-email" class="label">Email (optional)</label>
   <input id="{{ contact_prefix }}-email" type="email" name="email" autocomplete="email" class="input" placeholder="you@example.org">
   <p class="help">Leave an email if you’d like us to follow up. We’ll send a confirmation link.</p>
@@ -11,3 +11,4 @@
     <span>Send me occasional Remote Impact job updates.</span>
   </label>
 </div>
+{% csp_script %}<script defer src="{% static 'scout-contact.js' %}"></script>{% endcsp_script %}
