@@ -274,11 +274,33 @@ class ReferralMiddleware:
         return self.get_response(request)
 
 
+def signup_page(request):
+    """The kind of page a visitor left to sign up (a view name such as "jobs:job_detail"), never its URL."""
+    from urllib.parse import urlsplit
+    from django.urls import Resolver404, resolve
+
+    referer = urlsplit(request.META.get("HTTP_REFERER", ""))
+    paths = [referer.path] if referer.netloc == request.get_host() else []
+    next_path = request.GET.get("next", "")
+    if next_path.startswith("/") and not next_path.startswith("//"):
+        paths.append(urlsplit(next_path).path)
+    for path in paths:
+        if path.startswith("/accounts/"):
+            continue  # login page to Google: keep the page they came from
+        try:
+            return resolve(path).view_name[:80]
+        except Resolver404:
+            continue
+    return None
+
+
 class AcquisitionAttributionMiddleware:
     """Keep non-personal campaign labels through the signup flow."""
 
     SESSION_KEY = "acquisition_attribution"
+    SIGNUP_PAGE_KEY = "signup_from"
     PARAMS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "source")
+    SIGNUP_ENTRY = re.compile(r"^/accounts/(signup|login|google/login|oidc/[\w-]+/login)/$")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -304,6 +326,11 @@ class AcquisitionAttributionMiddleware:
             # do not splice them into the previously recorded one.
             if attribution != stored:
                 request.session[self.SESSION_KEY] = attribution
+            user = getattr(request, "user", None)
+            if self.SIGNUP_ENTRY.match(request.path) and not (user and user.is_authenticated):
+                page = signup_page(request)
+                if page and request.session.get(self.SIGNUP_PAGE_KEY) != page:
+                    request.session[self.SIGNUP_PAGE_KEY] = page
         response = self.get_response(request)
         try:
             from growth.acquisition import record_landing
