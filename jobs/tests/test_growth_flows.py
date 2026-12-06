@@ -85,7 +85,7 @@ class ScoutActivationFlowTests(TestCase):
             preview = self.client.get(preview_url)
         self.assertEqual(preview.status_code, 200)
         self.assertContains(preview, self.job.title)
-        self.assertContains(preview, "No card. No recurring emails.")
+        self.assertContains(preview, "Pro</a> keeps this search running")
 
         preview_anchors = AnchorParser()
         preview_anchors.feed(preview.content.decode())

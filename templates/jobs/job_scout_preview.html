@@ -55,8 +55,11 @@
         <a href="#personalize-brief" class="btn btn-primary btn-block" data-track="scout_sample_personalize_mobile">Make this search yours</a>
         <p class="help">Edit the example to fit your role and location. No account needed.</p>
         {% elif preview_jobs %}
-        {% if user.is_authenticated %}<a href="{{ next_path }}" class="btn btn-primary btn-block" data-track="scout_preview_continue_mobile" data-track-category="job_scout_conversion">Email my matches</a>{% else %}<a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}" class="btn btn-primary btn-block" data-track="scout_preview_signup_mobile" data-track-category="job_scout_conversion">Email my matches</a>{% endif %}
-        <p class="help">{% if not user.is_authenticated %}Create a free account, then confirm. {% endif %}One email, up to five matches. No card.</p>
+        {% if user.is_authenticated %}<a href="{{ next_path }}" class="btn btn-primary btn-block" data-track="scout_preview_continue_mobile" data-track-category="job_scout_conversion">Email my matches</a>
+        <p class="help">One email, up to five matches. No card.</p>{% else %}<p class="mb-2 text-sm font-medium text-foreground">Email me these matches</p>
+        <a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}&amp;provider=google" class="btn btn-primary btn-block" data-track="scout_preview_google_mobile" data-track-category="job_scout_conversion">{% include 'jobs/partials/google_icon.html' %}Continue with Google</a>
+        <a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}" class="btn btn-ghost btn-sm btn-block mt-1" data-track="scout_preview_signup_mobile" data-track-category="job_scout_conversion">Use email instead</a>
+        <p class="help">Free: one email with up to five matches. No card.</p>{% endif %}
         {% else %}
         {% if review_incomplete %}{% include "jobs/_scout_retry.html" %}{% else %}<a href="#personalize-brief" class="btn btn-outline btn-block" data-track="scout_empty_edit_mobile">Adjust my search</a>{% endif %}
         {% endif %}
@@ -134,15 +137,15 @@
         </div>
 
         <aside class="card p-5 sm:p-6 lg:sticky lg:top-24 lg:order-none" aria-label="Receive complete Job Scout results">
-            <h2 class="text-lg font-semibold leading-snug tracking-tight text-foreground">{% if explore_jobs %}Refine your Scout{% elif sample_preview %}Keep these results{% else %}Email your matches{% endif %}</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted-foreground">{% if explore_jobs %}Review the options or adjust your role, location and pay preferences. Your match email uses the requirements in your brief.{% elif sample_preview %}Edit the example above, or continue with this search.{% else %}One free email with up to five matches. Create an account, then confirm your search.{% endif %}</p>
+            <h2 class="text-lg font-semibold leading-snug tracking-tight text-foreground">{% if explore_jobs %}Refine your Scout{% elif sample_preview %}Keep these results{% else %}Email me these matches{% endif %}</h2>
+            <p class="mt-1.5 text-sm leading-6 text-muted-foreground">{% if explore_jobs %}Review the options or adjust your role, location and pay preferences. Your match email uses the requirements in your brief.{% elif sample_preview %}Edit the example above, or continue with this search.{% else %}One free email with up to five matches.{% if not user.is_authenticated %} Sign in, then confirm your search.{% endif %}{% endif %}</p>
             <div class="mt-5">
             {% if explore_jobs %}<a href="#personalize-brief" class="btn btn-primary btn-lg btn-block">Adjust my search</a>{% else %}
             {% if sample_preview %}<a href="#personalize-brief" class="btn btn-primary btn-lg btn-block" data-track="scout_sample_personalize">Personalize this search</a>{% endif %}
-            {% if user.is_authenticated %}<a href="{{ next_path }}" class="btn {% if sample_preview %}btn-outline mt-2{% else %}btn-primary{% endif %} btn-lg btn-block" data-track="scout_preview_continue" data-track-category="job_scout_conversion">{% if sample_preview %}Use this exact search{% else %}Review and send my Scout{% endif %}</a>{% else %}<a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&source={{ request.GET.source|urlencode }}" class="btn {% if sample_preview %}btn-outline mt-2{% else %}btn-primary{% endif %} btn-lg btn-block" data-track="scout_preview_signup" data-track-category="job_scout_conversion">{% if sample_preview %}Use this exact search{% else %}Continue to my free Scout{% endif %}</a>{% endif %}
+            {% if user.is_authenticated %}<a href="{{ next_path }}" class="btn {% if sample_preview %}btn-outline mt-2{% else %}btn-primary{% endif %} btn-lg btn-block" data-track="scout_preview_continue" data-track-category="job_scout_conversion">{% if sample_preview %}Use this exact search{% else %}Review and send my Scout{% endif %}</a>{% elif sample_preview %}<a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}" class="btn btn-outline mt-2 btn-lg btn-block" data-track="scout_preview_signup" data-track-category="job_scout_conversion">Use this exact search</a>{% else %}<a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}&amp;provider=google" class="btn btn-primary btn-lg btn-block" data-track="scout_preview_google" data-track-category="job_scout_conversion">{% include 'jobs/partials/google_icon.html' %}Continue with Google</a><a href="{% url 'jobs:job_scout_signup_start' %}?next={{ next_path|urlencode }}&amp;source={{ request.GET.source|urlencode }}" class="btn btn-outline mt-2 btn-block" data-track="scout_preview_signup" data-track-category="job_scout_conversion">Use email instead</a>{% endif %}
             {% endif %}
             </div>
-            <p class="help text-center">No card. No recurring emails.</p>
+            <p class="help text-center">No card. Want new matches as they’re posted? <a href="{% url 'jobs:public_pricing' %}" class="underline" data-track="scout_preview_pro" data-track-category="job_scout_conversion">Pro</a> keeps this search running: 7 days free, then $10/month.</p>
             {% if not user.is_authenticated %}
             <div id="scout-contact" class="mt-6 border-t border-border pt-5">
                 <h3 class="text-base font-semibold leading-snug tracking-tight text-foreground">Want us to follow up?</h3>
