@@ -138,7 +138,7 @@
 
         <aside class="card p-5 sm:p-6 lg:sticky lg:top-24 lg:order-none" aria-label="Receive complete Job Scout results">
             <h2 class="text-lg font-semibold leading-snug tracking-tight text-foreground">{% if explore_jobs %}Refine your Scout{% elif sample_preview %}Keep these results{% else %}Email me these matches{% endif %}</h2>
-            <p class="mt-1.5 text-sm leading-6 text-muted-foreground">{% if explore_jobs %}Review the options or adjust your role, location and pay preferences. Your match email uses the requirements in your brief.{% elif sample_preview %}Edit the example above, or continue with this search.{% else %}One free email with up to five matches.{% if not user.is_authenticated %} Sign in, then confirm your search.{% endif %}{% endif %}</p>
+            <p class="mt-1.5 text-sm leading-6 text-muted-foreground">{% if explore_jobs %}Review the options or adjust your role, location and pay preferences. Your match email uses the requirements in your brief.{% elif sample_preview %}Edit the example above, or continue with this search.{% else %}One free email with up to five matches.{% if not user.is_authenticated %} Sign in and we’ll send them.{% endif %}{% endif %}</p>
             <div class="mt-5">
             {% if explore_jobs %}<a href="#personalize-brief" class="btn btn-primary btn-lg btn-block">Adjust my search</a>{% else %}
             {% if sample_preview %}<a href="#personalize-brief" class="btn btn-primary btn-lg btn-block" data-track="scout_sample_personalize">Personalize this search</a>{% endif %}

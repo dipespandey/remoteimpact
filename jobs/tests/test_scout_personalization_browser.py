@@ -48,18 +48,14 @@ class ScoutPersonalizationBrowserTests(StaticLiveServerTestCase):
                 mobile_next.click()
                 page.locator('#id_email').fill('personalized-browser@example.org')
                 page.locator('[name="password1"]').fill('test-personalized-password-531!')
-                page.get_by_role('button',name='Continue to my Scout').click()
-                page.wait_for_url('**/alerts/?**')
-            self.assertEqual(page.locator('[name="intent_text"]').input_value(),intent)
-            self.assertEqual(page.locator('[name="scout_flow"]').input_value(),flow)
-            page.get_by_role('heading',name='Confirm your search').wait_for()
-            page.screenshot(path=str(folder/'confirmation-mobile.png'),full_page=True)
+            # Signing up from the preview saves the Scout and sends the email with no second confirm.
             with patch.object(JobScoutService,'parse_intent',return_value=self.prefs),patch.object(JobScoutService,'get_matches',return_value=[self.job]) as matches,patch('jobs.views.job_alerts.email_service.send_job_alert',return_value=True) as mail:
-                page.get_by_role('button',name='Find and email my matches').click()
+                page.get_by_role('button',name='Continue to my Scout').click()
                 page.wait_for_url('**/alerts/?created=*')
                 page.reload()
                 page.get_by_text(self.job.title,exact=True).first.wait_for()
                 self.assertEqual(matches.call_count,1);self.assertEqual(mail.call_count,1)
+            page.screenshot(path=str(folder/'autosaved-mobile.png'),full_page=True)
             results_url = page.url
             result_link = page.get_by_role('link', name=self.job.title, exact=True)
             self.assertIn('scout_delivery=', result_link.get_attribute('href'))

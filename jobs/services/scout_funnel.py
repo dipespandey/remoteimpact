@@ -96,13 +96,23 @@ def link_signup(request, user, sociallogin=None):
     if not flow or flow.get('owner') not in (None, user.pk):
         return
     flows = _flows(request)
-    flows[token]['owner'] = user.pk
+    # They already asked us to email these matches, so the Scout page saves it without a second confirm.
+    flows[token].update(owner=user.pk, autosave=True)
     _save(request, flows)
     from jobs.models import ConsumerFunnelEvent
     event = ConsumerFunnelEvent.objects.filter(dedupe_key=f'account-created:{user.pk}', user=user).first()
     if event:
         event.metadata = {**(event.metadata or {}), **metadata(flow)}
         event.save(update_fields=['metadata'])
+
+
+def take_autosave(request, flow):
+    """True once for a flow linked at signup, so a reload never resubmits."""
+    flows = _flows(request)
+    if not flow or not flows.get(flow['id'], {}).pop('autosave', False):
+        return False
+    _save(request, flows)
+    return True
 
 
 def complete_flow(request, flow):
