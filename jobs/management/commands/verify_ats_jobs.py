@@ -70,8 +70,8 @@ class Command(BaseCommand):
             by_ats[ref.ats][self._outcome(check)] += 1
         blocked = []
         for ats, counts in by_ats.items():
-            definitive = counts["open"] + counts["closed"] + counts["not_remote"]
-            removed = counts["closed"] + counts["not_remote"]
+            removed = sum(counts[key] for key in ("closed", "not_remote", "not_opening"))
+            definitive = counts["open"] + removed
             if definitive >= 30 and removed / definitive > options["max_remove_ratio"]:
                 blocked.append(ats)
 
@@ -119,7 +119,7 @@ class Command(BaseCommand):
             flag = "  BLOCKED by ratio guard" if ats in blocked and not options["force"] else ""
             self.stdout.write(
                 f"{ats:16} open={counts['open']:5} closed={counts['closed']:5} "
-                f"not_remote={counts['not_remote']:4} unknown={counts['unknown']:4}{flag}"
+                f"not_remote={counts['not_remote']:4} non_opening={counts['not_opening']:4} unknown={counts['unknown']:4}{flag}"
             )
         total = Counter()
         for counts in by_ats.values():

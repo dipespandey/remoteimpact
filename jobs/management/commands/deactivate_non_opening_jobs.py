@@ -6,6 +6,7 @@ from django.db.models import F
 from jobs.models import Job
 from jobs.services.importers.common import _is_generic_listing_title
 from jobs.services.scout_verification import source_non_opening
+from jobs.services.listing_evidence import is_prospect_pool, listing_body
 
 
 class Command(BaseCommand):
@@ -23,12 +24,12 @@ class Command(BaseCommand):
             Job.objects.filter(is_active=True)
             .exclude(source=Job.Source.MANUAL)
             .annotate(source_workloads=F('raw_data__tags_workload'))
-            .only("id", "title", "source")
+            .only("id", "title", "source", "description", "requirements")
         )
         ids = [
             job.id
             for job in candidates.iterator(chunk_size=500)
-            if _is_generic_listing_title(job.title) or source_non_opening(
+            if _is_generic_listing_title(job.title) or is_prospect_pool(job.title, listing_body(job)) or source_non_opening(
                 job.source, {'tags_workload': job.source_workloads})
         ]
 

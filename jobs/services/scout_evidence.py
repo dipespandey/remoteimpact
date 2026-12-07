@@ -22,6 +22,9 @@ def compensation(job):
     review = source_value(job, 'scout_compensation_review', 'compensation_source_review')
     if isinstance(review, dict) and review.get('version') == 1 and review.get('action') == 'suppress':
         return None, None, 'year'
+    from jobs.services.listing_evidence import pay_correction
+    if pay_correction(job):
+        return None, None, "year"
     period = source_value(job, 'scout_source_period', 'salaryPeriod')
     low, high = job.salary_min, job.salary_max
     original_low = source_value(job, 'scout_source_pay_min', 'salaryMinimum')
@@ -66,7 +69,11 @@ def compensation_currency(job):
 def compensation_display(job):
     review = source_value(job, 'scout_compensation_review', 'compensation_source_review')
     if isinstance(review, dict) and review.get('version') == 1 and review.get('action') == 'suppress':
-        return ''
+        from jobs.services.listing_evidence import reviewed_pay_label
+        return reviewed_pay_label(job, review)
+    from jobs.services.listing_evidence import pay_correction
+    if correction := pay_correction(job):
+        return correction.label
     from django.utils.html import strip_tags
     from jobs.services.term_compensation import quoted_term_compensation
     term = quoted_term_compensation(strip_tags(getattr(job, 'description', '') or ''))

@@ -33,6 +33,9 @@ def job_source_non_opening(job):
 
 def non_opening(title, application_url=''):
     """Use identity evidence as well as prose that enrichment may have rewritten."""
+    from jobs.services.listing_evidence import is_prospect_pool
+    if is_prospect_pool(title):
+        return True
     # A complete advising-service title is not an opening for a career adviser.
     # Keep occupational titles such as Career Coach or Advising Manager eligible.
     if re.fullmatch(r'\s*(?:1\s*:\s*1|one[- ]to[- ]one)\s+career\s+(?:guidance|advising|coaching)\s*', str(title or ''), re.I):

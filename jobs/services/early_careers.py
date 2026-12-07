@@ -35,7 +35,9 @@ def opportunities(today=None):
         row['review_due'] = today > checked + timedelta(days=REVIEW_DAYS)
         if deadline and cutoff_day > deadline:
             row['status'] = 'closed'
-        elif row['review_due'] and row['status'] in {'open', 'listings'}:
+        elif row["review_due"] and row["status"] in {"open", "listings"} and not (
+            row["status"] == "open" and deadline and row.get("provider_confirmed_window")
+        ):
             row['status'] = 'check'
         row['checked_date'] = checked
         row['deadline_date'] = deadline

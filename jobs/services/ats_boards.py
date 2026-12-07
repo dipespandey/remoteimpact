@@ -60,6 +60,8 @@ class AtsRef:
 class Posting:
     workplace: Optional[str] = None  # "remote" | "hybrid" | "onsite" | None (not stated)
     location: str = ""
+    title: str = ""
+    description: str = ""
 
 
 @dataclass
@@ -216,7 +218,8 @@ def fetch_board(ref: AtsRef, session: Optional[requests.Session] = None) -> Boar
             return BoardResult("ok", {
                 str(j["id"]).lower(): Posting(
                     _label_workplace(j.get("workplaceType")) or ("remote" if j.get("isRemote") else None),
-                    j.get("location") or "",
+                    j.get("location") or "", j.get("title") or "",
+                    j.get("descriptionPlain") or j.get("descriptionHtml") or "",
                 ) for j in jobs
             })
         if ref.ats == "workable":
@@ -376,6 +379,10 @@ def check_against_board(ref: AtsRef, board: BoardResult) -> Check:
     posting = board.postings.get(ref.job)
     if posting is None:
         return Check("closed", reason="not on employer board")
+    from jobs.services.listing_evidence import clean_text, is_prospect_pool
+    if is_prospect_pool(posting.title, clean_text(posting.description)):
+        return Check("not_opening", posting.workplace, posting.location,
+                     reason="Employer listing is an expression of interest or talent pipeline")
     return Check("open", posting.workplace, posting.location)
 
 

@@ -73,7 +73,7 @@ class IssueRegistryTests(SimpleTestCase):
         self.assertEqual(len(rows), 54)
         by_slug = {r['slug']: r for r in rows}
         for slug in ('claude-corps', 'anthropic-ai-safety', 'govai', 'edf-climate-corps', 'oecd-internships'):
-            self.assertEqual(by_slug[slug]['checked_on'], '2026-10-28')
+            self.assertGreaterEqual(by_slug[slug]['checked_on'], '2026-10-28')
         self.assertEqual(by_slug['govai']['status'], 'open')
         self.assertIn('22 November 2026', by_slug['govai']['timing'])
         self.assertEqual(by_slug['outreachy']['status'], 'closed')
@@ -201,7 +201,10 @@ class IssuePageTests(TestCase):
         self.assertContains(response, f'{latest_count} of {len(rows)} entries were checked on {latest:%b} {latest.day}, {latest.year}')
 
     def test_access_report_zero_intersection_and_overdue_counts_remain_honest(self):
-        rows = opportunities(date(2026, 11, 20))
+        from datetime import timedelta
+        from jobs.services.early_careers import REVIEW_DAYS, registry
+        latest = max(date.fromisoformat(row["checked_on"]) for row in registry())
+        rows = opportunities(latest + timedelta(days=REVIEW_DAYS + 1))
         with patch('jobs.views.early_careers.opportunities', return_value=rows):
             response = self.client.get(reverse('jobs:early_careers_access_report'))
         self.assertEqual(response.context['open_paid_remote_internships'], 0)

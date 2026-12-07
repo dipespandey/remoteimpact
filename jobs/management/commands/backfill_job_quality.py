@@ -9,7 +9,7 @@ from django.utils import timezone
 from jobs.constants import IMPACT_AREAS
 from jobs.models import Category, Job
 from jobs.services.job_enrichment import enrich_job_payload, is_missing_value
-from jobs.services.job_quality import score_job
+from jobs.services.job_quality import normalize_salary, score_job
 
 
 class Command(BaseCommand):
@@ -94,6 +94,8 @@ class Command(BaseCommand):
                     job.category = category
                     counts["category"] += 1
                     changed = True
+            if normalize_salary(job):
+                changed = True
             score, issues = score_job(job)
             if job.quality_score != score or job.quality_issues != issues:
                 job.quality_score = score
