@@ -90,7 +90,8 @@ class JobService:
 
         # "Has salary listed" filter - only show jobs with actual salary data
         if filters.get("has_salary"):
-            jobs = jobs.filter(
+            from jobs.services.listing_evidence import annual_non_base_filter
+            jobs = jobs.exclude(annual_non_base_filter()).filter(
                 Q(salary_min__isnull=False, salary_min__gt=0) |
                 Q(salary_max__isnull=False, salary_max__gt=0)
             )
@@ -281,7 +282,8 @@ class JobService:
     def _annual_salary_jobs(jobs):
         from django.db.models.fields.json import KeyTextTransform
         from django.db.models import Value, TextField
-        return jobs.annotate(
+        from jobs.services.listing_evidence import annual_non_base_filter
+        return jobs.exclude(annual_non_base_filter()).annotate(
             _source_pay_period=Coalesce(KeyTextTransform('salaryPeriod','raw_data'),Value('YEAR'),output_field=TextField()),
             _stored_pay_period=Coalesce(KeyTextTransform('salary_period','raw_data'),Value('year'),output_field=TextField()),
         ).exclude(_source_pay_period__in=['HOUR','DAY','WEEK','MONTH','hour','day','week','month']).exclude(_stored_pay_period__in=['hour','day','week','month']).exclude(

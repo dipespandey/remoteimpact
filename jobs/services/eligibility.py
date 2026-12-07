@@ -31,6 +31,7 @@ class Eligibility:
     scope: str
     countries: frozenset = frozenset()
     basis: str = ""
+    workplace_label: str = ""
 
     def as_json(self):
         return {"scope": self.scope, "countries": sorted(self.countries), "basis": self.basis}
@@ -137,6 +138,9 @@ def resolve(job):
     from jobs.services.job_quality import schema_applicant_countries
 
     raw = job.raw_data if isinstance(job.raw_data, dict) else {}
+    from jobs.services.listing_evidence import field_location
+    if label := field_location(job):
+        return Eligibility(UNKNOWN, basis="required field work", workplace_label=label)
     if raw.get("location_source_review"):  # checked against the employer's own page; it wins
         found = place(job.location) or place(job.country)
         if found:
@@ -206,6 +210,8 @@ def display_location(eligibility, current):
 
     Labels the source itself gave (or a reviewed correction) are kept; unknown stays as it was.
     """
+    if eligibility.workplace_label:
+        return eligibility.workplace_label
     if eligibility.basis not in RELABEL_BASES:
         return current
     said = place(current)

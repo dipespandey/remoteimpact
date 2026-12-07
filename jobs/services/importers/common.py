@@ -91,6 +91,9 @@ def _public_listing_quality_ready(payload: Dict[str, Any]) -> bool:
     )
     # Job-board search results are intentionally persisted as inactive
     # placeholders so the detail crawler can repair them before publication.
+    from jobs.services.listing_evidence import is_prospect_pool, clean_text
+    if is_prospect_pool(payload.get("title"), clean_text(payload.get("description"))):
+        return False
     needs_crawling = bool((payload.get("raw_data") or {}).get("needs_crawling"))
     return (
         len(description) >= PUBLIC_DESCRIPTION_MIN_LENGTH

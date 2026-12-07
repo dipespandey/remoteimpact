@@ -69,7 +69,7 @@
             <dl class="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
                 <div class="min-w-0">
                     <dt class="text-xs text-muted-foreground">Location</dt>
-                    <dd class="break-words font-medium text-foreground">{{ job.location|default:"Remote" }}</dd>
+                    <dd class="break-words font-medium text-foreground">{{ job.public_location|default:"Remote" }}</dd>
                 </div>
                 {% if not non_opening_listing %}<div class="min-w-0">
                     <dt class="text-xs text-muted-foreground">Type</dt>

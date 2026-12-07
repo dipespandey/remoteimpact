@@ -501,6 +501,10 @@ class Job(models.Model):
         available = models.Q(is_active=True) & (
             models.Q(expires_at__gte=now) | (models.Q(expires_at__isnull=True) & fresh)
         ) & ~models.Q(organization__verification_status=Organization.VerificationStatus.REJECTED)
+        from jobs.services.listing_evidence import EOI_TITLE
+        available &= ~(~manual & (models.Q(title__iregex=EOI_TITLE)
+                                   | (models.Q(raw_data__ats_check__status__isnull=False)
+                                      & models.Q(raw_data__ats_check__status="not_opening"))))
         if include_quality:
             available &= models.Q(quality_score__gte=55) | models.Q(quality_score=0)
         return available
@@ -527,6 +531,11 @@ class Job(models.Model):
         return max(filter(None, (self.posted_at, self.edited_at)), default=self.updated_at)
 
     @property
+    def public_location(self):
+        from jobs.services.listing_evidence import field_location
+        return field_location(self) or self.location
+
+    @property
     def is_available(self):
         from datetime import timedelta
 
@@ -541,6 +550,12 @@ class Job(models.Model):
         else:
             fresh = self.posted_at >= cutoff
         rejected = self.organization.verification_status == Organization.VerificationStatus.REJECTED
+        from jobs.services.listing_evidence import is_prospect_pool, listing_body
+        check = (self.raw_data or {}).get("ats_check") or {}
+        if self.source != self.Source.MANUAL and (
+            is_prospect_pool(self.title, listing_body(self)) or check.get("status") == "not_opening"
+        ):
+            return False
         return self.is_active and fresh and not rejected and (self.quality_score == 0 or self.quality_score >= 55)
 
     @property

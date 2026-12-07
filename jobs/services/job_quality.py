@@ -23,6 +23,17 @@ def normalize_salary(job) -> list[str]:
                 changed.append(field)
         return changed
 
+    from jobs.services.listing_evidence import pay_correction
+    correction = pay_correction(job)
+    if correction:
+        for field, value in (("salary_min", None), ("salary_max", None), ("salary_currency", "")):
+            if getattr(job, field) != value:
+                setattr(job, field, value)
+                changed.append(field)
+        if changed:
+            changed.extend(_mark_salary_rejected(job, correction.reason))
+        return changed
+
     if job.source == "idealist":
         period = str(raw.get("salaryPeriod") or "YEAR").upper()
         if period in {'HOUR','DAY','WEEK'}:
@@ -372,6 +383,10 @@ def supported_base_salary(job):
     import re
 
     raw = job.raw_data if isinstance(job.raw_data, dict) else {}
+    from jobs.services.listing_evidence import pay_correction
+    review = raw.get("compensation_source_review")
+    if pay_correction(job) or (isinstance(review, dict) and review.get("action") == "suppress"):
+        return None
     salary_meta = (raw.get("quality_enrichment") or {}).get("salary") or {}
     from jobs.services.job_facts import annual_salary_matches
     fact_annual = annual_salary_matches(
@@ -440,7 +455,8 @@ def job_posting_schema_json(job, site_url: str) -> str:
     # Eligibility must be grounded in positive residency/remote-work source
     # evidence. A normalized country field alone can be a lossy import label.
     remote = bool(re.search(r"\bremote\b", job.location or "", re.I)) and not re.search(r"\bhybrid\b", job.location or "", re.I)
-    if remote:
+    from jobs.services.listing_evidence import field_location
+    if remote and not field_location(job):
         data["jobLocationType"] = "TELECOMMUTE"
         eligible_countries = schema_applicant_countries(job) or label_applicant_countries(job)
         if eligible_countries:

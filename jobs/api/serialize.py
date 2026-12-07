@@ -68,6 +68,10 @@ def geography(job):
     from jobs.services.job_quality import schema_applicant_countries, label_applicant_countries
     from jobs.services.scout_constraints import location_compatibility
 
+    from jobs.services.listing_evidence import field_location
+    if field_location(job):
+        return [], "unspecified", "unknown"
+
     explicit = schema_applicant_countries(job)
     labelled = label_applicant_countries(job) if not explicit else []
     countries = explicit or labelled
@@ -102,7 +106,7 @@ def organization_record(org, *, with_counts=False):
 def job_record(job, *, enriched=False):
     site = _site()
     countries, scope, geography_status = geography(job)
-    location = job.location or ""
+    location = getattr(job, "public_location", job.location) or ""
     listed = (job.country or "").strip()
     pay = salary(job)
     listing_url = site + job.get_absolute_url()
