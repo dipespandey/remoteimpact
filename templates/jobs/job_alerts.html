@@ -28,6 +28,11 @@
 })();
 </script>{% endcsp_script %}
 {% include 'jobs/_scout_loading.html' %}
+{% if scout_autosave %}{% csp_script %}<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelector('form[data-scout-autosave]')?.requestSubmit();
+});
+</script>{% endcsp_script %}{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -186,10 +191,10 @@
         {% else %}
         <section aria-labelledby="new-scout-heading">
             <div class="px-1">
-                <h2 id="new-scout-heading" class="section-title">{% if scout_prefilled %}Confirm your search{% else %}Create your free Scout{% endif %}</h2>
-                <p class="mt-1 text-sm text-muted-foreground">{% if scout_prefilled %}Review your brief, then confirm to find and email your matches. No email has been sent yet.{% else %}Describe the role, location and preferences you want. Confirm below to request your matching email.{% endif %}</p>
+                <h2 id="new-scout-heading" class="section-title">{% if scout_autosave %}Sending your matches{% elif scout_prefilled %}Confirm your search{% else %}Create your free Scout{% endif %}</h2>
+                <p class="mt-1 text-sm text-muted-foreground">{% if scout_autosave %}Saving your Scout and emailing the matches you saw. This takes a few seconds.{% elif scout_prefilled %}Review your brief, then confirm to find and email your matches. No email has been sent yet.{% else %}Describe the role, location and preferences you want. Confirm below to request your matching email.{% endif %}</p>
             </div>
-            <form method="post" data-scout-loading action="{% url 'jobs:job_alert_create' %}" class="mt-4">
+            <form method="post" data-scout-loading{% if scout_autosave %} data-scout-autosave{% endif %} action="{% url 'jobs:job_alert_create' %}" class="mt-4">
                 {% csrf_token %}
                 <input type="hidden" name="source" value="{{ scout_source|default:'' }}">
                 <input type="hidden" name="scout_flow" value="{{ scout_flow_id }}">

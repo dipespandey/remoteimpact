@@ -40,6 +40,12 @@ class ScoutFunnelTests(TestCase):
         self.assertEqual(page.context['scout_flow_id'],flow)
         account=E.objects.get(event=E.Event.ACCOUNT_CREATED,user=page.wsgi_request.user)
         self.assertEqual(account.metadata['scout_flow_id'],flow)
+        self.assertContains(page,'data-scout-autosave')
+        self.assertContains(page,'Sending your matches')
+        reload=self.client.get(page.wsgi_request.get_full_path())
+        self.assertEqual(reload.context['scout_flow_id'],flow)
+        self.assertNotContains(reload,'data-scout-autosave')
+        self.assertContains(reload,'Confirm your search')
         with patch.object(JobScoutService,'parse_intent',return_value=self.prefs),patch.object(JobScoutService,'get_matches',return_value=[self.job]),patch('jobs.views.job_alerts.email_service.send_job_alert',return_value=True):
             self.client.post(reverse('jobs:job_alert_create'),{'intent_text':self.intent,'frequency':'once','source':'home_hero_example_python','scout_flow':flow})
         created=E.objects.get(event=E.Event.SCOUT_CREATED)
@@ -165,6 +171,11 @@ class ScoutFunnelTests(TestCase):
         self.client.post(reverse('account_signup'),{'email':'generic@example.org','password1':'test-generic-password-531!','password2':'test-generic-password-531!'},follow=True)
         account=E.objects.filter(event=E.Event.ACCOUNT_CREATED).exclude(user=self.user).get()
         self.assertNotIn('scout_flow_id',account.metadata)
+
+    def test_signed_in_review_link_still_asks_to_confirm(self):
+        page=self.client.get(self.preview().context['next_path'])
+        self.assertContains(page,'Confirm your search')
+        self.assertNotContains(page,'data-scout-autosave')
 
     def test_social_signup_uses_allauth_state_next(self):
         self.client.logout();page=self.preview()

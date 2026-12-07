@@ -195,10 +195,13 @@ class JobAlertListView(LoginRequiredMixin, ListView):
         initial_intent = " ".join(self.request.GET.get("intent", "").split())[:2000].strip()
         landing_source = " ".join(self.request.GET.get("source", "").split())[:80]
         flow = None
+        context['scout_autosave'] = False
         if not context['free_scout_used']:
             flow, _ = scout_funnel.start_flow(self.request, initial_intent, landing_source or 'direct')
+            context['scout_autosave'] = bool(initial_intent) and scout_funnel.take_autosave(self.request, flow)
             scout_funnel.record_stage(self.request, ConsumerFunnelEvent.Event.SCOUT_FORM_VIEWED, flow,
-                                     extra={'intent_prefilled': bool(initial_intent)}, once=True)
+                                     extra={'intent_prefilled': bool(initial_intent),
+                                            'autosave': context['scout_autosave']}, once=True)
         context['scout_flow_id'] = flow['id'] if flow else ''
         context['scout_source'] = landing_source
         context['scout_prefilled'] = bool(initial_intent)
