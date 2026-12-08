@@ -483,7 +483,7 @@ def _job_sitemap_page_count() -> int:
 
 def sitemap_index(request):
     """Fast sitemap index that avoids expensive lastmod queries on every fetch."""
-    cache_key = "seo:sitemap:index:v3"
+    cache_key = "seo:sitemap:index:v4"
     cached = cache.get(cache_key)
     if cached:
         return _xml_response(cached)
@@ -526,7 +526,7 @@ def job_sitemap_page(request, page: int):
     if page < 1:
         return HttpResponse(status=404)
 
-    cache_key = f"seo:sitemap:jobs:{page}:v4"
+    cache_key = f"seo:sitemap:jobs:{page}:v5"
     cached = cache.get(cache_key)
     if cached:
         return _xml_response(cached)

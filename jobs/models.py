@@ -280,6 +280,9 @@ class Job(models.Model):
         PERSONIO = "personio", "Personio"
         BAMBOOHR = "bamboohr", "BambooHR"
 
+    # Listings copied in full from another job board; Google indexes the original instead.
+    COPIED_SOURCES = (Source.EIGHTY_THOUSAND, Source.IDEALIST, Source.RELIEFWEB, Source.CLIMATEBASE, Source.PROBABLYGOOD)
+
     JOB_TYPE_CHOICES = [
         ("full-time", "Full-time"),
         ("part-time", "Part-time"),
