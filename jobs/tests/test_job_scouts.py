@@ -21,6 +21,7 @@ from jobs.models import (
     Organization,
 )
 from jobs.services.job_scout_service import JobScoutService
+from jobs.services.scout_constraints import extract_constraints, positive_text
 from jobs.services.email_service import email_service
 from jobs.services.payment_service import PaymentService
 from allauth.socialaccount.models import SocialApp
@@ -692,6 +693,69 @@ class JobScoutServiceTest(TestCase):
             alert, since=timezone.now() - timedelta(days=180)
         )
         self.assertNotIn(self.recent_python.id, [job.id for job in deduplicated])
+
+    def _data_scout(self, user, name="Data work"):
+        return JobAlert.objects.create(user=user, name=name, parsed_preferences={
+            "titles": ["python data engineer"], "skills": ["python", "sql"],
+            "include_keywords": ["data engineering"], "exclude_keywords": ["sales"],
+            "locations": ["Europe"], "job_types": [], "experience_levels": [],
+            "min_salary": None, "category_slugs": [],
+        })
+
+    def test_a_persons_other_scouts_skip_jobs_and_reposts_already_sent(self):
+        first, second = self._data_scout(self.user, "First"), self._data_scout(self.user, "Second")
+        since = timezone.now() - timedelta(days=180)
+        self.assertIn(self.old_python.id, [job.id for job in JobScoutService.get_matches(second, since=since)])
+
+        JobAlertDelivery.objects.create(alert=first, job=self.recent_python)
+        second_ids = [job.id for job in JobScoutService.get_matches(second, since=since)]
+        self.assertNotIn(self.recent_python.id, second_ids)
+        # Same employer, same title: the reader already saw this opening.
+        self.assertNotIn(self.old_python.id, second_ids)
+
+        stranger = User.objects.create_user(username="stranger", email="stranger@example.com", password="test-pass-123")
+        self.assertIn(self.recent_python.id, [job.id for job in JobScoutService.get_matches(self._data_scout(stranger), since=since)])
+
+    def test_follow_up_emails_leave_out_close_matches_from_other_work(self):
+        alert = self._data_scout(self.user)
+        since = timezone.now() - timedelta(days=180)
+
+        def review(*args, **kwargs):
+            close = Job.objects.get(pk=self.old_python.pk)
+            close.scout_close_match = True
+            return [Job.objects.get(pk=self.recent_python.pk), close]
+
+        with patch("jobs.services.scout_reranker.rerank", side_effect=review), \
+                patch("jobs.services.scout_close_matches.close_matches", return_value=[]) as close_matches:
+            first = [job.id for job in JobScoutService.get_matches(alert, since=since)]
+            alert.last_sent_at = timezone.now() - timedelta(days=1)
+            follow_up = [job.id for job in JobScoutService.get_matches(alert, since=since)]
+
+        self.assertEqual(first, [self.recent_python.id, self.old_python.id])
+        self.assertEqual(follow_up, [self.recent_python.id])
+        self.assertEqual(close_matches.call_count, 1)
+
+    def test_work_a_brief_ranks_lower_is_not_a_requested_role(self):
+        brief = ("Consultancy in public policy and program design. Prioritize analytical or advisory "
+                 "assignments over content production and administrative support. Exclude UN agencies.")
+        self.assertNotIn("administrative", positive_text(brief).lower())
+        self.assertIn("program design", positive_text(brief).lower())
+        self.assertNotIn("administrative support", extract_constraints(brief)["exclude_keywords"])
+
+        saved = JobAlert.objects.create(user=self.user, name="Consulting", intent_text=brief, parsed_preferences={
+            "titles": ["administrative support"], "skills": ["program design", "administrative"],
+            "include_keywords": ["public policy"], "exclude_keywords": [], "locations": [],
+            "job_types": [], "experience_levels": [], "min_salary": None, "category_slugs": [],
+        })
+        preferences = JobScoutService.preferences_for_alert(saved)
+        self.assertNotIn("administrative support", preferences["titles"])
+        self.assertEqual(preferences["skills"], ["program design"])
+        self.assertEqual(preferences["include_keywords"], ["public policy"])
+
+    def test_rather_than_stops_at_the_clause(self):
+        brief = "Prefer impact roles rather than sales, remote in Europe."
+        self.assertNotIn("sales", positive_text(brief).lower())
+        self.assertIn("europe", positive_text(brief).lower())
 
 
 @override_settings(DEEPSEEK_API_KEY="")

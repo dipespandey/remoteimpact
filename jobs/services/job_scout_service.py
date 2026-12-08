@@ -9,13 +9,13 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
-from django.db.models import Case, FloatField, Q, Value, When
+from django.db.models import Case, Exists, FloatField, OuterRef, Q, Value, When
 from django.utils import timezone
 
 from jobs.constants.skills import SKILLS_BY_SLUG
 from jobs.models import Category, Job, JobAlertDelivery, JobInterest
 from jobs.services.json_utils import parse_json_object
-from jobs.services.scout_constraints import (CAVEAT_TEXT, domain_evidence, extract_constraints, positive_text, location_compatibility, evaluate_job)
+from jobs.services.scout_constraints import (CAVEAT_TEXT, dispreferred_text, domain_evidence, extract_constraints, positive_text, location_compatibility, evaluate_job)
 
 logger = logging.getLogger(__name__)
 
@@ -934,6 +934,7 @@ skills is not a request for invented, exact job titles. JSON only."""
 
         preferences = cls.preferences_for_alert(alert)
         preferences['_scout_current_inventory'] = not alert.last_sent_at
+        preferences['_scout_follow_up'] = bool(alert.last_sent_at)
         return cls.get_matches_for_preferences(
             preferences,
             since=since,
@@ -1005,6 +1006,12 @@ skills is not a request for invented, exact job titles. JSON only."""
             preferences["exclude_keywords"] = list(dict.fromkeys(
                 [*(preferences.get("exclude_keywords") or []), *stored_exclusions]
             ))[:20]
+            # Briefs saved before "X over Y" was understood can still list Y as wanted.
+            lower, wanted = dispreferred_text(alert.intent_text), positive_text(alert.intent_text)
+            if lower:
+                for key in ("titles", "skills", "include_keywords"):
+                    preferences[key] = [value for value in preferences.get(key) or []
+                                        if cls._phrase_is_grounded(value, wanted) or not cls._phrase_is_grounded(value, lower)]
         return preferences
 
     @classmethod
@@ -1067,8 +1074,15 @@ skills is not a request for invented, exact job titles. JSON only."""
             qs = qs.filter(posted_at__gte=since)
         else:
             diagnostics['inventory_scope'] = 'all_current_openings'
+        follow_up = preferences.pop('_scout_follow_up', False)
         if alert is not None and getattr(alert, "pk", None):
-            qs = qs.exclude(alert_deliveries__alert=alert)
+            # A person's Scouts share one inbox. A job, or the same title from the same
+            # employer lately, that any of them already sent is not news.
+            delivered = JobAlertDelivery.objects.filter(alert__user_id=alert.user_id)
+            qs = qs.exclude(pk__in=delivered.values("job_id"))
+            qs = qs.exclude(Exists(delivered.filter(
+                sent_at__gte=now - timedelta(days=90),
+                job__organization_id=OuterRef("organization_id"), job__title=OuterRef("title"))))
             qs = qs.exclude(pk__in=JobInterest.objects.filter(
                 user_id=alert.user_id, status__in=["not_relevant", "archived", "applied", "interview", "offer"]
             ).values("job_id"))
@@ -1223,7 +1237,7 @@ skills is not a request for invented, exact job titles. JSON only."""
                     diagnostics['recovery_policy'] = policy_diagnostics
                     diagnostics['source_rule_recovery'] = len(selected)
             diagnostics['fast_preview_result'] = bool(selected)
-        if len(selected) < min(limit, cls.CLOSE_MATCH_BELOW) and (not fast_preview or not selected):
+        if not follow_up and len(selected) < min(limit, cls.CLOSE_MATCH_BELOW) and (not fast_preview or not selected):
             from jobs.services.scout_close_matches import close_matches
             close = close_matches(any_sector_qs.exclude(pk__in=[job.pk for job in selected]), preferences, terms,
                                   diagnostics, limit=min(limit - len(selected), 5),
@@ -1271,6 +1285,9 @@ skills is not a request for invented, exact job titles. JSON only."""
                                        seed_rank.get(job.pk, len(seed_rank)),
                                        len(getattr(job, 'scout_caveats', [])),
                                        -getattr(job, 'scout_score', 0)))
+        if follow_up:
+            # Other-field close matches can fill a first results page. In later emails they are noise.
+            selected = [job for job in selected if tier_for_job(job) != 'also']
         if seed_rank:
             selected = scout_seed.one_per_employer_first(
                 selected, within=lambda job: (getattr(job, 'scout_location_priority', 1), ORDER[tier_for_job(job)]))
