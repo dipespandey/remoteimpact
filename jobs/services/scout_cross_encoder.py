@@ -8,8 +8,8 @@ from jobs.services.scout_constraints import plain_job_field
 
 logger = logging.getLogger(__name__)
 _lock = threading.Lock()
-_model = None
-_unavailable = False
+_models = {}
+_unavailable = set()
 _allowed = False
 MIN_SECONDS_LEFT = 10
 
@@ -20,21 +20,20 @@ def allow_in_this_process():
     _allowed = True
 
 
-def get_model():
-    global _model, _unavailable
-    name = getattr(settings, "SCOUT_CROSS_ENCODER", "")
-    if not _allowed or not name or _unavailable or getattr(settings, "TESTING", False):
+def get_model(name=None):
+    name = getattr(settings, "SCOUT_CROSS_ENCODER", "") if name is None else name
+    if not _allowed or not name or name in _unavailable or getattr(settings, "TESTING", False):
         return None
     with _lock:
-        if _model is None:
+        if name not in _models:
             try:
                 from sentence_transformers import CrossEncoder
-                _model = CrossEncoder(name, device="cpu", max_length=256)
+                _models[name] = CrossEncoder(name, device="cpu", max_length=256)
             except Exception:  # noqa: BLE001 - review falls back to retrieval order
-                _unavailable = True
+                _unavailable.add(name)
                 logger.warning("Scout cross-encoder unavailable; using retrieval order", exc_info=True)
                 return None
-    return _model
+    return _models[name]
 
 
 def job_text(job):
@@ -62,3 +61,23 @@ def order(query, jobs):
         return None
     ranked = sorted(zip(scores, range(len(jobs))), key=lambda pair: -float(pair[0]))
     return [jobs[index] for _, index in ranked]
+
+
+def drop_weak_partials(query, jobs):
+    """Keep the reviewer's "related work" picks only when this model also scores them near the request.
+
+    Only those picks are scored; the reviewer's exact fits always stay. Without the model, nothing changes.
+    """
+    partial = [job for job in jobs if 'partial_fit' in getattr(job, 'scout_caveats', [])]
+    model = get_model(getattr(settings, "SCOUT_EMAIL_FIT_MODEL", "")) if partial and query else None
+    if model is None:
+        return jobs
+    try:
+        import torch
+        with torch.inference_mode():
+            scores = model.predict([(query[:1000], job_text(job)) for job in partial], batch_size=8, show_progress_bar=False)
+    except Exception:  # noqa: BLE001
+        logger.warning("Scout email fit check failed; keeping related picks", exc_info=True)
+        return jobs
+    weak = {job.pk for job, score in zip(partial, scores) if float(score) < settings.SCOUT_EMAIL_FIT_FLOOR}
+    return [job for job in jobs if job.pk not in weak]
