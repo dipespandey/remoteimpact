@@ -43,6 +43,17 @@ class SearchIndexingTests(TestCase):
         self.assertContains(response, 'Browse 0 remote impact jobs')
         self.assertNotContains(response, '8,000+')
 
+    def test_listings_copied_from_other_boards_are_not_sent_to_google(self):
+        own = self.job(posted_at=timezone.now())
+        copied = self.job(source='climatebase', posted_at=timezone.now())
+        out = StringIO()
+        call_command('ping_google_indexing', dry_run=True, stdout=out)
+        self.assertIn(own.get_absolute_url(), out.getvalue())
+        self.assertNotIn(copied.get_absolute_url(), out.getvalue())
+        sitemap = self.client.get('/sitemap-jobs-1.xml').content.decode()
+        self.assertIn(own.get_absolute_url(), sitemap)
+        self.assertNotIn(copied.get_absolute_url(), sitemap)
+
     def test_dry_run_and_disabled_modes_do_not_transmit(self):
         job = self.job()
         with patch('jobs.management.commands.indexnow_submit.requests.post') as post:

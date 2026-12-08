@@ -12,11 +12,11 @@ def visible_jobs():
 
 
 def canonical_sitemap_jobs():
-    """Shared inventory for Django and public paginated job sitemaps."""
+    """Shared inventory for Django and public paginated job sitemaps: only listings not copied from another board."""
     aliases = JobSlugRedirect.objects.filter(
         job__in=visible_jobs(),
     ).exclude(old_slug=F('job__slug')).values('old_slug')
-    return visible_jobs().exclude(slug__in=aliases)
+    return visible_jobs().exclude(slug__in=aliases).exclude(source__in=Job.COPIED_SOURCES)
 
 
 def _live_stats(view_name, config):

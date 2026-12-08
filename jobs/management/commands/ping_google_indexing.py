@@ -94,7 +94,7 @@ class Command(BaseCommand):
 
         now = timezone.now()
         if options["type"] == "URL_UPDATED":
-            qs = qs.filter(Job.availability_filter(now=now))
+            qs = qs.filter(Job.availability_filter(now=now)).exclude(source__in=Job.COPIED_SOURCES)
         else:
             qs = qs.exclude(Job.availability_filter(now=now))
 
