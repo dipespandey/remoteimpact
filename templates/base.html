@@ -430,8 +430,8 @@
                         {% endif %}
                         <h3 class="{% if not nav_employer %}mt-8 {% endif %}text-sm font-semibold text-foreground">Hiring</h3>
                         <ul class="mt-3 space-y-2 text-sm text-muted-foreground">
-                            {% if nav_employer %}<li><a href="{% url 'jobs:account' %}" class="transition-colors hover:text-foreground">Hiring dashboard</a></li>
-                            <li><a href="{% url 'jobs:post_job' %}" class="transition-colors hover:text-foreground">Post a job</a></li>{% endif %}
+                            {% if nav_employer %}<li><a href="{% url 'jobs:account' %}" class="transition-colors hover:text-foreground">Hiring dashboard</a></li>{% endif %}
+                            <li><a href="{% url 'jobs:post_job' %}?source=footer" rel="nofollow" class="transition-colors hover:text-foreground" data-track="footer_post_job" data-track-category="employer">Post a job</a></li>
                             <li><a href="{% url 'jobs:employers' %}" class="transition-colors hover:text-foreground" data-track="footer_employers" data-track-category="employer">For employers</a></li>
                         </ul>
                     </div>

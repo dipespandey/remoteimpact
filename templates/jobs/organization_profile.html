@@ -209,8 +209,11 @@
             {% endif %}
 
             <div class="card p-5">
-                <p class="text-sm text-foreground">Hiring at {{ organization.name }}? Feature a role here or post a new one.</p>
-                <a href="{% url 'jobs:employers' %}?source=org_profile" class="btn btn-outline btn-sm mt-3" data-track="org_profile_employers" data-track-category="employer">For employers</a>
+                <p class="text-sm text-foreground">Hiring at {{ organization.name }}? Post a new role for $99, featured for 30 days.</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <a href="{% url 'jobs:post_job' %}?source=org_profile" rel="nofollow" class="btn btn-primary btn-sm" data-track="org_profile_post" data-track-category="employer">Post a role</a>
+                    <a href="{% url 'jobs:employers' %}?source=org_profile" class="btn btn-outline btn-sm" data-track="org_profile_employers" data-track-category="employer">For employers</a>
+                </div>
             </div>
 
             <a href="{% url 'jobs:organization_directory' %}" class="inline-block px-1 text-xs text-muted-foreground hover:text-foreground">Browse more organizations</a>

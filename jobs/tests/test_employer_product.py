@@ -91,6 +91,17 @@ class TrackingTests(EmployerTestBase):
         response = self.client.get(reverse("jobs:job_apply_redirect", kwargs={"slug": self.job.slug}), HTTP_USER_AGENT=BROWSER)
         self.assertEqual(response.status_code, 404)
 
+    def test_job_and_organization_pages_offer_posting_a_role_to_visitors(self):
+        self.org.slug = "climate-org"
+        self.org.save()
+        for url, source in ((self.job.get_absolute_url(), "job_detail_post"), (reverse("jobs:organization_profile", kwargs={"slug": "climate-org"}), "org_profile")):
+            response = self.client.get(url)
+            self.assertContains(response, f'{reverse("jobs:post_job")}?source={source}')
+            self.assertContains(response, f'{reverse("jobs:post_job")}?source=footer')
+        signin = self.client.get(f'{reverse("jobs:post_job")}?source=job_detail_post', follow=True)
+        self.assertContains(signin, "It costs $99 and stays featured for 30 days")
+        self.assertNotContains(self.client.get(reverse("account_login")), "It costs $99")
+
     def test_detail_page_routes_apply_through_counter(self):
         response = self.client.get(self.job.get_absolute_url())
         self.assertContains(response, reverse("jobs:job_apply_redirect", kwargs={"slug": self.job.slug}))

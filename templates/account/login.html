@@ -12,6 +12,10 @@
         <p class="kicker">Your matches are ready</p>
         <h1 class="mt-1 text-xl font-semibold tracking-tight text-foreground">Sign in to receive them</h1>
         <p class="mt-1.5 text-sm leading-6 text-muted-foreground">Continue the Job Scout you just started and receive the complete result by email.</p>
+        {% elif redirect_field_value|slice:":11" == '/jobs/post/' %}
+        <p class="kicker">Post a role</p>
+        <h1 class="mt-1 text-xl font-semibold tracking-tight text-foreground">Sign in or create a free account</h1>
+        <p class="mt-1.5 text-sm leading-6 text-muted-foreground">Then write your role. It costs $99 and stays featured for 30 days. You pay only when you publish.</p>
         {% else %}
         <h1 class="text-xl font-semibold tracking-tight text-foreground">Sign in to continue</h1>
         <p class="mt-1.5 text-sm leading-6 text-muted-foreground">Save roles, keep your shortlist in sync, and post opportunities for your team. Browsing stays open to everyone.</p>

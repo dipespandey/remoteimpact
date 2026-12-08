@@ -284,6 +284,7 @@
                 {% elif job.is_sponsored %}
                 <p class="mt-4 text-center text-xs text-muted-foreground"><span class="badge badge-featured">★ Featured</span> by the employer</p>
                 {% endif %}
+                <p class="mt-2 text-center text-xs text-muted-foreground">Hiring for impact work? <a href="{% url 'jobs:post_job' %}?source=job_detail_post" rel="nofollow" class="font-medium text-foreground underline decoration-border hover:decoration-foreground" data-track="post_from_job" data-track-category="employer">Post a role for $99</a>, featured for 30 days.</p>
             </div>
             {% endif %}
             {% endif %}
