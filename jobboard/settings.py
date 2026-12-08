@@ -486,6 +486,10 @@ SCOUT_LOCAL_MODEL_PATH = os.getenv("SCOUT_LOCAL_MODEL_PATH", "")
 # only once the preview worker has its own memory budget.
 SCOUT_CROSS_ENCODER = os.getenv("SCOUT_CROSS_ENCODER", "")
 SCOUT_CROSS_ENCODER_CANDIDATES = int(os.getenv("SCOUT_CROSS_ENCODER_CANDIDATES", "30"))
+# Follow-up Scout emails drop the reviewer's "related work" picks that this model scores below the floor.
+# Evaluated 2026-12-08 on 51 real briefs: irrelevant results -68%, relevant -17%. Only send_job_alerts loads it.
+SCOUT_EMAIL_FIT_MODEL = os.getenv("SCOUT_EMAIL_FIT_MODEL", "cross-encoder/ms-marco-MiniLM-L-12-v2")
+SCOUT_EMAIL_FIT_FLOOR = float(os.getenv("SCOUT_EMAIL_FIT_FLOOR", "-3"))
 SCOUT_LOCAL_ALLOW_EXPERIMENTAL = os.getenv("SCOUT_LOCAL_ALLOW_EXPERIMENTAL", "false").lower() == "true"
 SCOUT_CLOSE_MATCHES = os.getenv("SCOUT_CLOSE_MATCHES", "true").lower() == "true"
 

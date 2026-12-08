@@ -1288,6 +1288,12 @@ skills is not a request for invented, exact job titles. JSON only."""
         if follow_up:
             # Other-field close matches can fill a first results page. In later emails they are noise.
             selected = [job for job in selected if tier_for_job(job) != 'also']
+            # Half of the reviewer's "related work" picks are not relevant; a second, local opinion removes most of them.
+            from jobs.services.scout_cross_encoder import drop_weak_partials
+            from jobs.services.scout_seed import review_request
+            kept = drop_weak_partials(review_request(preferences) if preferences.get("intent_text") else "", selected)
+            diagnostics['weak_partials_dropped'] = len(selected) - len(kept)
+            selected = kept
         if seed_rank:
             selected = scout_seed.one_per_employer_first(
                 selected, within=lambda job: (getattr(job, 'scout_location_priority', 1), ORDER[tier_for_job(job)]))

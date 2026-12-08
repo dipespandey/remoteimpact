@@ -726,7 +726,8 @@ class JobScoutServiceTest(TestCase):
             return [Job.objects.get(pk=self.recent_python.pk), close]
 
         with patch("jobs.services.scout_reranker.rerank", side_effect=review), \
-                patch("jobs.services.scout_close_matches.close_matches", return_value=[]) as close_matches:
+                patch("jobs.services.scout_close_matches.close_matches", return_value=[]) as close_matches, \
+                patch("jobs.services.scout_cross_encoder.drop_weak_partials", side_effect=lambda query, jobs: jobs) as fit_check:
             first = [job.id for job in JobScoutService.get_matches(alert, since=since)]
             alert.last_sent_at = timezone.now() - timedelta(days=1)
             follow_up = [job.id for job in JobScoutService.get_matches(alert, since=since)]
@@ -734,6 +735,7 @@ class JobScoutServiceTest(TestCase):
         self.assertEqual(first, [self.recent_python.id, self.old_python.id])
         self.assertEqual(follow_up, [self.recent_python.id])
         self.assertEqual(close_matches.call_count, 1)
+        self.assertEqual(fit_check.call_count, 1)
 
     def test_work_a_brief_ranks_lower_is_not_a_requested_role(self):
         brief = ("Consultancy in public policy and program design. Prioritize analytical or advisory "
