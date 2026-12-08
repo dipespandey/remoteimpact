@@ -303,6 +303,45 @@ def label_applicant_countries(job) -> list[str]:
     return [str(countries.name(code)) for code in codes]
 
 
+SOURCE_COUNTRY_BASES = {"source countries", "source locations", "source remote zone", "listing review", "location review"}
+JOB_BOARD_HOSTS = ("idealist.org", "climatebase.org", "80000hours.org", "probablygood.org", "jobs.probablygood.org",
+                   "reliefweb.int", "linkedin.com", "indeed.com")
+
+
+def source_applicant_countries(job) -> list[str]:
+    """Countries from stored eligibility when the source or a listing review named them, not a lone country field."""
+    from django_countries import countries
+
+    eligibility = job.eligibility if isinstance(job.eligibility, dict) else {}
+    if eligibility.get("scope") != "restricted" or eligibility.get("basis") not in SOURCE_COUNTRY_BASES:
+        return []
+    return sorted(str(countries.name(code)) for code in eligibility.get("countries") or [] if countries.name(code))
+
+
+def source_closing_date(raw):
+    """A future application deadline the source gave (80,000 Hours closes_at, Climatebase expiration_date)."""
+    from datetime import datetime, timezone as dt_timezone
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    value = raw.get("closes_at") or raw.get("expiration_date")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        closes = datetime.fromtimestamp(value, tz=dt_timezone.utc)
+    elif isinstance(value, str):
+        closes = parse_datetime(value.replace("Z", "+00:00"))
+    else:
+        return None
+    if closes is None or timezone.is_naive(closes) or closes <= timezone.now():
+        return None
+    return closes
+
+
+def is_job_board_url(url) -> bool:
+    from urllib.parse import urlsplit
+    host = (urlsplit(url).hostname or "").lower().removeprefix("www.")
+    return any(host == board or host.endswith("." + board) for board in JOB_BOARD_HOSTS)
+
+
 def _schema_description(job) -> str:
     """Listing text with its paragraph and list breaks kept (strip_tags alone runs sentences together)."""
     import re
@@ -443,10 +482,10 @@ def job_posting_schema_json(job, site_url: str) -> str:
         "employmentType": _schema_employment_type(job, raw),
         "directApply": True if job.source == job.Source.MANUAL else None,
     }
-    if job.expires_at:
-        data["validThrough"] = job.expires_at.isoformat()
+    if closes := job.expires_at or source_closing_date(raw):
+        data["validThrough"] = closes.isoformat()
     website = safe_application_destination(job.organization.website)
-    if website:
+    if website and not is_job_board_url(website):
         data["hiringOrganization"]["sameAs"] = website
     logo = job.organization.logo_src
     if logo:
@@ -458,7 +497,7 @@ def job_posting_schema_json(job, site_url: str) -> str:
     from jobs.services.listing_evidence import field_location
     if remote and not field_location(job):
         data["jobLocationType"] = "TELECOMMUTE"
-        eligible_countries = schema_applicant_countries(job) or label_applicant_countries(job)
+        eligible_countries = schema_applicant_countries(job) or label_applicant_countries(job) or source_applicant_countries(job)
         if eligible_countries:
             requirements = [{"@type": "Country", "name": name} for name in eligible_countries]
             data["applicantLocationRequirements"] = requirements[0] if len(requirements) == 1 else requirements
