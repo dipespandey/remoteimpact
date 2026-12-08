@@ -44,7 +44,6 @@ def _build_idealist_payload() -> Dict:
                     "orgName",
                     "orgID",
                     "orgType",
-                    "orgUrl",
                     "orgDescription",
                     "jobType",
                     "areasOfFocus",
@@ -105,7 +104,7 @@ def _transform_idealist_hit(hit: Dict) -> Dict:
         "category_name": category_name,
         "organization_name": hit.get("orgName") or "Unknown Organization",
         "organization_description": hit.get("orgDescription", ""),
-        "organization_url": _idealist_url(hit.get("orgUrl")),
+        "organization_url": "",  # orgUrl is the employer's page on Idealist, not their own website
         "is_featured": False,
         "raw_data": hit,
     }
