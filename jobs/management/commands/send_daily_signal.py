@@ -11,6 +11,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.template.loader import render_to_string
 from django.utils import timezone
+from django.utils.html import format_html_join
 
 from jobs.services.email_service import email_service
 from jobs.services.impact_metrics import competition, day_signal, impact_areas, weekly_audience
@@ -86,6 +87,19 @@ def linkedin_queue_size():
         return 0
 
 
+def health_alerts(today):
+    """Problems that stop Scout working: failing AI reviews and a low AI credit balance."""
+    alerts = []
+    if today["scout_searches"] >= 5 and today["scout_unreviewed"] >= 0.3 * today["scout_searches"]:
+        alerts.append(f"Scout could not review {today['scout_unreviewed']} of {today['scout_searches']} searches, so those people saw "
+                      "no matches. The AI review call is failing.")
+    balance = deepseek_balance()
+    if balance is not None and balance < LOW_BALANCE_USD:
+        alerts.append(f"AI credit balance is ${balance:.2f}. Scout returns no matches when it runs out. "
+                      "Top up at openrouter.ai/settings/credits or platform.deepseek.com.")
+    return alerts
+
+
 def build_signal(day):
     today = day_signal(day)
     history = [day_signal(day - timedelta(days=n)) for n in range(1, 8)]
@@ -100,13 +114,7 @@ def build_signal(day):
     same_day_last_week = history[-1]["apply_clicks"]
     if same_day_last_week >= 50 and today["apply_clicks"] < 0.6 * same_day_last_week:
         alerts.append(f"Apply clicks fell to {today['apply_clicks']} from {same_day_last_week} on the same day last week.")
-    if today["scout_searches"] >= 5 and today["scout_unreviewed"] >= 0.3 * today["scout_searches"]:
-        alerts.append(f"Scout could not review {today['scout_unreviewed']} of {today['scout_searches']} searches, so those people saw "
-                      "no matches. The AI review call is failing.")
-    balance = deepseek_balance()
-    if balance is not None and balance < LOW_BALANCE_USD:
-        alerts.append(f"AI credit balance is ${balance:.2f}. Scout returns no matches when it runs out. "
-                      "Top up at openrouter.ai/settings/credits or platform.deepseek.com.")
+    alerts += health_alerts(today)
     if today["claims_verified"]:
         alerts.append("An employer claimed their page. They are your warmest lead this week.")
     queued = linkedin_queue_size()
@@ -125,8 +133,12 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--send", action="store_true")
+        parser.add_argument("--alerts-only", action="store_true",
+                            help="Email only when Scout reviews are failing or AI credit is low; otherwise send nothing.")
 
     def handle(self, *args, **options):
+        if options["alerts_only"]:
+            return self.send_alerts(options["send"])
         signal = build_signal(timezone.localdate() - timedelta(days=1))
         text = render_to_string("emails/daily_signal.txt", signal)
         if not options["send"]:
@@ -135,3 +147,17 @@ class Command(BaseCommand):
         sent = email_service.send_email(settings.OWNER_REPORT_EMAIL, signal["subject"],
                                         render_to_string("emails/daily_signal.html", signal), text=text)
         self.stdout.write(("Sent" if sent else "Failed to send") + f": {signal['subject']}")
+
+    def send_alerts(self, send):
+        alerts = health_alerts(day_signal(timezone.localdate() - timedelta(days=1)))
+        if not alerts:
+            self.stdout.write("No alerts")
+            return
+        subject = f"Remote Impact: {len(alerts)} problem{'s' if len(alerts) != 1 else ''} need{'' if len(alerts) != 1 else 's'} attention"
+        text = "\n\n".join(alerts)
+        if not send:
+            self.stdout.write(subject + "\n\n" + text)
+            return
+        html = format_html_join("", "<p>{}</p>", ((alert,) for alert in alerts))
+        sent = email_service.send_email(settings.OWNER_REPORT_EMAIL, subject, html, text=text)
+        self.stdout.write(("Sent" if sent else "Failed to send") + f": {subject}")

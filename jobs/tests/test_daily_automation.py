@@ -272,6 +272,26 @@ class ScoutOutageSignalTests(EmployerTestBase):
             alerts = build_signal(timezone.localdate() - timedelta(days=1))["alerts"]
         self.assertFalse([a for a in alerts if "Scout" in a or "credit balance" in a])
 
+    @override_settings(DEEPSEEK_API_KEY="sk-test")
+    def test_alerts_only_mails_just_the_problems_and_nothing_on_a_healthy_day(self):
+        self.searches(unreviewed=6, reviewed=4)
+        send = "jobs.management.commands.send_daily_signal.email_service.send_email"
+        with self.balance_response({"is_available": True, "balance_infos": [{"currency": "USD", "total_balance": "1.50"}]}), \
+                patch(send, return_value=True) as mail:
+            call_command("send_daily_signal", send=True, alerts_only=True, stdout=io.StringIO())
+        _, subject, html = mail.call_args[0]
+        text = mail.call_args[1]["text"]
+        self.assertIn("2 problems", subject)
+        self.assertIn("could not review 6 of 10", text)
+        self.assertIn("AI credit balance is $1.50", html)
+        self.assertNotIn("Apply clicks", text)
+
+        ConsumerFunnelEvent.objects.all().delete()
+        with self.balance_response({"is_available": True, "balance_infos": [{"currency": "USD", "total_balance": "42.10"}]}), \
+                patch(send) as mail:
+            call_command("send_daily_signal", send=True, alerts_only=True, stdout=io.StringIO())
+        mail.assert_not_called()
+
 
 @override_settings(SCOUT_PREVIEW_ASYNC_ENABLED=True)
 class ScoutCrawlerTests(EmployerTestBase):
