@@ -44,8 +44,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        from jobs.services import embedding_service
+        from jobs.services import embedding_service, scout_cross_encoder
         embedding_service.load_for_batch()
+        scout_cross_encoder.allow_in_this_process()
         dry_run = options["dry_run"]
         frequency = options["frequency"]
         force = options["force"]

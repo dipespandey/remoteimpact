@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.test import TestCase, override_settings
 
@@ -82,3 +82,17 @@ class CrossEncoderGateTests(TestCase):
                 patch("jobs.services.scout_workflow.seconds_left", return_value=3):
             self.assertIsNone(scout_cross_encoder.order("grants manager", [job]))
         get_model.assert_not_called()
+
+    def test_email_fit_check_drops_only_weak_related_picks(self):
+        from jobs.services import scout_cross_encoder
+        exact = Job(pk=1, title="Grants Manager")
+        close, far = Job(pk=2, title="Grants Officer"), Job(pk=3, title="Payroll Clerk")
+        close.scout_caveats, far.scout_caveats = ["partial_fit"], ["partial_fit", "listing_age"]
+        model = Mock()
+        model.predict.return_value = [0.5, -6.0]
+        with patch.object(scout_cross_encoder, "get_model", return_value=model), \
+                patch.object(scout_cross_encoder, "job_text", side_effect=lambda job: job.title):
+            self.assertEqual(scout_cross_encoder.drop_weak_partials("grants manager", [exact, close, far]), [exact, close])
+        self.assertEqual([text for _, text in model.predict.call_args[0][0]], ["Grants Officer", "Payroll Clerk"])
+        with patch.object(scout_cross_encoder, "get_model", return_value=None):
+            self.assertEqual(scout_cross_encoder.drop_weak_partials("grants manager", [exact, close, far]), [exact, close, far])
