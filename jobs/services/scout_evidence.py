@@ -118,7 +118,29 @@ def experience_conflict(job, prefs, text):
     return False
 
 
+TECH_LEADERSHIP_REQUEST = re.compile(r'\b(?:engineering|technology|tech|software(?: development)?)\s+(?:managers?|management|leads?|leaders?|leadership|directors?)\b'
+                                     r'|\b(?:head|director|vp|vice president)s?\s+of\s+(?:engineering|technology|software(?: development)?)\b'
+                                     r'|\bcto\b|\bchief technology officer\b', re.I)
+ENGINEER_REQUEST = re.compile(r'\b(?:senior|staff|principal|lead|backend|back[- ]end|frontend|front[- ]end|full[- ]?stack|software|platform|data|devops)\s+(?:software\s+)?(?:engineers?|developers?)\b'
+                              r'|\b(?:engineers?|developers?)\s+(?:roles?|jobs?|positions?)\b', re.I)
+LEADER_TITLE = re.compile(r'\b(?:manager|head|director|lead|leader|chief|vp|vice president|cto|cio)\b', re.I)
+TECH_TITLE = re.compile(r'\b(?:engineering|technology|technical|tech|software|it|platform|infrastructure|data|digital|product|cto|cio)\b', re.I)
+
+
+def tech_leadership_conflict(job, prefs):
+    """A request only for engineering/technology leadership: individual engineer roles and other functions' heads conflict."""
+    from jobs.services.scout_constraints import positive_text
+    headline = re.split(r'[.!?]|\b(?:with|using|background|experience)\b', prefs.get('intent_text', ''), maxsplit=1, flags=re.I)[0]
+    wanted = positive_text(' '.join(prefs.get('titles') or []) + ' ' + headline)
+    if not TECH_LEADERSHIP_REQUEST.search(wanted) or ENGINEER_REQUEST.search(wanted):
+        return False
+    title = job.title or ''
+    return not (LEADER_TITLE.search(title) and TECH_TITLE.search(title))
+
+
 def role_conflict(job, prefs, text):
+    if tech_leadership_conflict(job, prefs):
+        return True
     alternatives = prefs.get('requested_role_phrases') or []
     if len(alternatives) > 1:
         # Requested functions are alternatives. Each branch retains the shared
