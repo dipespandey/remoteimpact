@@ -41,6 +41,8 @@ def state_names(text):
 # "Prioritize X over Y" and "X rather than Y" rank Y lower. Y is not a requested role, and
 # not a hard exclusion either. The clause ends at a comma so later constraints survive.
 DISPREFERRED = re.compile(r"(?:\b(?:prioriti[sz]e|prefer|favou?r)\b[^.;!?\n]*?\bover|\brather than|\binstead of)\s+(?![\d$£€])([^,.;!?\n]+)", re.I)
+# "Please exclude: a; b; c." lists every item up to the sentence end, past the semicolons.
+EXCLUSION_LIST = re.compile(r"\b(?:exclude|excluding|avoid|not interested in|do not want|don't want)\s*:[^.!?\n]*", re.I)
 NEGATION = r"\b(?:exclude|excluding|not interested in|not looking for|do not want|don't want|avoid|stay away from|must not(?: require)?|mustn't(?: require)?|without|no|not)(?::\s*|\s+)"
 # A clause after "without"/"no" that describes the candidate, not the job.
 CANDIDATE_ATTRIBUTE = re.compile(r"^(?:a |an |any |much |formal |prior |previous )*(?:(?:college |university |bachelor'?s? |master'?s? )?degree|experience|certifications?|licen[cs]es?|background|clue|idea)\b", re.I)
@@ -199,7 +201,8 @@ def dispreferred_text(text):
 
 def positive_text(text):
     spans = ([(start,end) for start,end,_ in negative_clauses(text)] + _meta_exclusion_spans(text)
-             + [match.span(1) for match in DISPREFERRED.finditer(text)])
+             + [match.span(1) for match in DISPREFERRED.finditer(text)]
+             + [match.span() for match in EXCLUSION_LIST.finditer(text)])
     merged = []
     for start,end in sorted(spans):
         if merged and start <= merged[-1][1]:
