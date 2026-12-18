@@ -285,6 +285,9 @@ def rerank(candidates,preferences,fallback,diagnostics,relaxed=False):
             value=item.get('fit')
             return value if type(value) is int and value in (1,2,3) else 2
         weak={pk for pk,item in decisions.items() if item['relevant'] and fit(item)==1}
+        from jobs.services.scout_verification import cause_only_request
+        # A cause-only request names no kind of work, so an opening in that cause is never "related work".
+        cause_only=cause_only_request(preferences)
         diagnostics['review_rejected_ids'] = [pk for pk, item in decisions.items() if not item['relevant'] or pk in weak]
         diagnostics['review_weak_fit']=len(weak)
         for pk,quotes in accepted:
@@ -292,7 +295,7 @@ def rerank(candidates,preferences,fallback,diagnostics,relaxed=False):
             if not evaluate_job(job,preferences,relaxed=relaxed).allowed:continue
             job.scout_reasons=[f"Relevant evidence: {quotes[0]['quote']}",*getattr(job,'scout_reasons',[])][:3]
             if pk in weak or not apply_review(job, decisions[pk], evidence[pk], preferences):continue
-            if fit(decisions[pk])==2:
+            if fit(decisions[pk])==2 and not cause_only:
                 job.scout_caveats=list(dict.fromkeys([*getattr(job,'scout_caveats',[]),'partial_fit']))
             selected.append(job)
         diagnostics['rerank_candidate_count']=len(rows)

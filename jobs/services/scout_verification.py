@@ -117,17 +117,47 @@ def hours_status(job, requirement):
     return 'compatible'
 
 
+GENERIC_REQUEST_WORDS = frozenset(
+    'i im am a an the want wants thats that is its looking look for seeking seek find me '
+    'my we our us please any anything something jobs job roles role work working employment position positions '
+    'full time part fulltime parttime remote paid stable decent good pay salary compensation '
+    'per hour hours hourly week weekly month monthly year yearly annual least minimum maximum '
+    'at to from in of with and or need which can be done anywhere world globally worldwide'.split())
+CAUSE_WORDS = frozenset('impact social change sector sectors cause causes mission driven governance organisations '
+                        'organizations organisation organization entry mid senior junior executive level'.split())
+# Categories that name a kind of work rather than a cause.
+FUNCTION_CATEGORIES = frozenset({'communications', 'operations', 'technology', 'policy-advocacy',
+                                 'advocacy-or-policy', 'impact-careers', 'other'})
+
+
+def _location_words(preferences):
+    return set(re.findall(r'[a-z]+', ' '.join(preferences.get('locations') or []).lower()))
+
+
 def needs_role_details(preferences):
     if not preferences.get('intent_text') or preferences.get('titles') or preferences.get('skills'):
         return False
-    generic = set('i im am a an the want wants thats that is its looking look for seeking seek find me '
-        'my we our us please any anything something jobs job roles role work working employment position positions '
-        'full time part fulltime parttime remote paid stable decent good pay salary compensation '
-        'per hour hours hourly week weekly month monthly year yearly annual least minimum maximum '
-        'at to from in of with and or need which can be done anywhere world globally worldwide'.split())
-    locations = set(re.findall(r'[a-z]+', ' '.join(preferences.get('locations') or []).lower()))
     words = set(re.findall(r'[a-z]+', preferences['intent_text'].lower()))
-    return not (words - generic - locations)
+    return not (words - GENERIC_REQUEST_WORDS - _location_words(preferences))
+
+
+def cause_only_request(preferences):
+    """The request names a cause, and maybe a place or level, but no kind of work.
+
+    Any concrete opening in that cause is then a full match, never "related work".
+    """
+    text = preferences.get('intent_text') or ''
+    causes = set(preferences.get('category_slugs') or [])
+    if (not text or not causes or causes & FUNCTION_CATEGORIES or preferences.get('titles')
+            or preferences.get('requested_role_phrases') or preferences.get('required_skills')
+            or preferences.get('required_skill_groups') or set(preferences.get('skills') or []) - causes):
+        return False
+    from jobs.services.job_scout_service import JobScoutService
+    vocabulary = {word for slug in causes for word in slug.split('-')}
+    vocabulary |= {word for phrase, slug in JobScoutService.CATEGORY_ALIASES.items() if slug in causes
+                   for word in re.findall(r'[a-z]+', phrase)}
+    words = set(re.findall(r'[a-z]+', text.lower()))
+    return not (words - GENERIC_REQUEST_WORDS - CAUSE_WORDS - vocabulary - _location_words(preferences))
 
 
 def verify_matches(jobs, preferences, diagnostics, *, annotate=True):
