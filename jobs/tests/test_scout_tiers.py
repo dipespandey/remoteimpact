@@ -139,3 +139,43 @@ class ScoutTierTests(TestCase):
         prefs = Scout._fallback_parse('Remote climate policy roles in Europe, mid-level, no internships.')
         job = SimpleNamespace(title='Program Scientist, Arctic Stabilization Initiative')
         self.assertTrue(role_conflict(job, prefs, 'Climate research funding and scientific programme management.'))
+
+
+class InformationalCaveatTierTests(TestCase):
+    """Details to confirm on an exact fit do not demote it; doubts about the request still do."""
+
+    def job(self, caveats, score=60, reasons=None, **extra):
+        from jobs.services.scout_constraints import CAVEAT_TEXT
+        return SimpleNamespace(scout_caveats=caveats, scout_score=score, scout_needs_confirmation=bool(caveats),
+                               scout_reasons=reasons if reasons is not None else
+                               ['Relevant evidence: x', *[CAVEAT_TEXT[c] for c in caveats]], **extra)
+
+    def test_exact_fit_with_only_details_to_confirm_is_a_good_match(self):
+        for caveats in (['location_required'], ['listing_age'],
+                        ['location_required', 'listing_age']):
+            with self.subTest(caveats=caveats):
+                self.assertEqual(tier_for_job(self.job(caveats)), 'good')
+
+    def test_restored_delivery_with_only_details_to_confirm_is_a_good_match(self):
+        restored = SimpleNamespace(scout_score=60, scout_reasons=[
+            'Relevant evidence: x', 'Location restricted to United States; confirm eligibility',
+            'Check: confirm you meet the listing’s hiring-location requirements'])
+        self.assertEqual(tier_for_job(restored), 'good')
+
+    def test_low_scoring_fit_with_details_to_confirm_stays_worth_considering(self):
+        self.assertEqual(tier_for_job(self.job(['location_required'], score=27)), 'consider')
+
+    def test_doubts_about_the_request_still_mean_worth_considering(self):
+        for caveats in (['partial_fit'], ['location_required', 'partial_fit'], ['location_unconfirmed'],
+                        ['remote_policy_unconfirmed'], ['worldwide_location_fallback'], ['salary_unlisted'], ['review_seniority'], ['listing_age', 'review_remote']):
+            with self.subTest(caveats=caveats):
+                self.assertEqual(tier_for_job(self.job(caveats)), 'consider')
+
+    def test_experience_warning_alongside_details_to_confirm_stays_worth_considering(self):
+        from jobs.services.scout_constraints import CAVEAT_TEXT
+        job = self.job(['listing_age'], reasons=['Relevant evidence: x', 'Required nonprofit experience is not established by your brief',
+                                                 CAVEAT_TEXT['listing_age']])
+        self.assertEqual(tier_for_job(job), 'consider')
+
+    def test_unexplained_confirmation_flag_stays_worth_considering(self):
+        self.assertEqual(tier_for_job(SimpleNamespace(scout_needs_confirmation=True, scout_score=90, scout_reasons=[])), 'consider')

@@ -1,19 +1,41 @@
 """Consistent Scout tiers, including results restored from persisted reasons."""
+import re
 
 
 CLOSE_LABEL = 'Close match, not exact'
 ORDER = {'good': 0, 'consider': 1, 'also': 2}
+# Details the seeker should check on a listing that fits what they asked for. They
+# stay visible as checks, but they don't make the fit itself uncertain. A worldwide
+# listing for a stated country is not one: the requested location is unconfirmed.
+INFORMATIONAL = frozenset({'location_required', 'listing_age'})
+# Below this score an exact fit with details to confirm stays "worth considering":
+# on the Dec 8 eval set, promoted picks under 40 were mostly graded loosely related or worse.
+INFORMATIONAL_MIN_SCORE = 40
+DOUBT_WORDING = re.compile(r'needs? confirmation|not established', re.I)
 
 
 def tier_for_job(job):
-    reasons = getattr(job, 'scout_reasons', []) or []
-    if getattr(job, 'scout_close_match', False) or any(str(reason).startswith(CLOSE_LABEL) for reason in reasons):
+    from jobs.services.scout_constraints import CAVEAT_TEXT
+
+    reasons = [str(reason) for reason in getattr(job, 'scout_reasons', []) or []]
+    if getattr(job, 'scout_close_match', False) or any(reason.startswith(CLOSE_LABEL) for reason in reasons):
         return 'also'
-    uncertain = (getattr(job, 'scout_needs_confirmation', False) or
-                 getattr(job, 'scout_close_match', False) or getattr(job, 'scout_caveats', []) or
-                 any(str(reason).startswith(('Check:', 'Worth considering:'))
-                     or 'needs confirmation' in str(reason).lower() for reason in reasons))
-    return 'consider' if uncertain else 'good'
+    caveats = list(getattr(job, 'scout_caveats', []) or [])
+    informational_text = {CAVEAT_TEXT[key] for key in INFORMATIONAL}
+    checks = [reason for reason in reasons if reason.startswith('Check:')]
+    doubts = ([caveat for caveat in caveats if caveat not in INFORMATIONAL]
+              or [check for check in checks if check not in informational_text]
+              or [reason for reason in reasons if reason.startswith('Worth considering:') or DOUBT_WORDING.search(reason)])
+    if doubts:
+        return 'consider'
+    explained = bool(caveats) or bool(checks)
+    if getattr(job, 'scout_needs_confirmation', False) and not explained:
+        return 'consider'
+    # Reviewer picks are scored after ranking; the final tier uses the recorded score.
+    score = getattr(job, 'scout_score', None)
+    if explained and score is not None and score < INFORMATIONAL_MIN_SCORE:
+        return 'consider'
+    return 'good'
 
 
 def groups(jobs):
