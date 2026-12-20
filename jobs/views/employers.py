@@ -257,7 +257,8 @@ class EmployerReportView(TemplateView):
             feature_days=FEATURE_DURATION_DAYS,
             audience=audience_stats(),
             claim_url=(reverse("jobs:claim_organization", kwargs={"slug": self.organization.slug})
-                       if self.organization.slug else ""),
+                       if self.organization.slug and not self.organization.claims.filter(verified_at__isnull=False).exists()
+                       else ""),
         )
         return context
 
@@ -313,7 +314,9 @@ class ClaimOrganizationView(TemplateView):
         token = signing.dumps(claim.pk, salt=CLAIM_SALT)
         base = getattr(settings, "SITE_URL", "https://remoteimpact.org")
         verify_url = base + reverse("jobs:claim_verify", kwargs={"token": token})
-        email_service.send_claim_verification(claim, verify_url)
+        if not email_service.send_claim_verification(claim, verify_url):
+            messages.error(request, "We couldn't send the confirmation email. Please try again, or write to hello@remoteimpact.org.")
+            return redirect(request.path)
         return redirect(f"{request.path}?sent=1")
 
 
