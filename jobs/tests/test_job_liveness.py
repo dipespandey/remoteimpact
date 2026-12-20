@@ -853,6 +853,23 @@ class OrganizationClaimTests(TestCase):
         response = self.client.get(reverse("jobs:claim_verify", kwargs={"token": "nope"}))
         self.assertEqual(response.status_code, 302)
 
+    def test_failed_confirmation_email_is_not_reported_as_sent(self):
+        from unittest import mock
+        url = reverse("jobs:claim_organization", kwargs={"slug": self.org.slug})
+        with mock.patch("jobs.services.email_service.email_service.send_claim_verification", return_value=False):
+            response = self.client.post(url, {"email": "ana@claimable.org"}, follow=True)
+        self.assertNotContains(response, "Check your inbox")
+        self.assertContains(response, "send the confirmation email")
+
+    def test_verified_report_stops_asking_to_claim(self):
+        from django.core import signing
+        from jobs.models import OrganizationClaim
+        from jobs.views.employers import CLAIM_SALT
+        claim = OrganizationClaim.objects.create(organization=self.org, email="ana@claimable.org")
+        response = self.client.get(reverse("jobs:claim_verify", kwargs={"token": signing.dumps(claim.pk, salt=CLAIM_SALT)}), follow=True)
+        self.assertNotContains(response, "Get this report by email")
+        self.assertContains(response, "Email confirmed")
+
 
 class ScoutCloseMatchTests(TestCase):
     def test_validate_keeps_grounded_picks_only(self):
