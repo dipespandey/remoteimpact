@@ -257,6 +257,7 @@ class JobScoutPreviewView(TemplateView):
             return TemplateResponse(request, "jobs/scout_composer_error.html", {"form": form}, status=400)
         source = form.cleaned_data.get("source") or "scout_preview"
         flow, _ = scout_funnel.start_flow(request, intent, source)
+        request.session["scout_submitted"] = hashlib.sha256(intent.encode()).hexdigest()
         if form.cleaned_data.get("email"):
             ScoutContactCaptureView().capture(request, flow, form)
         query = {'intent': intent, 'source': source, 'scout_flow': flow['id']}
@@ -341,6 +342,13 @@ class JobScoutPreviewView(TemplateView):
         source = " ".join(self.request.GET.get("source", "").split())[:80] or "scout_preview"
         next_path = f"{reverse('jobs:job_alerts')}?{urlencode({'intent': self.intent, 'source': source, 'scout_flow': self.scout_flow['id']})}"
         context["preview_start"] = self.async_preview and self.scout_task is None
+        # Rendering crawlers follow "similar roles" links and run this page's script, so a visitor who
+        # only opened a link must touch the page (or press the button) before the paid search starts.
+        context["preview_auto"] = (
+            self.request.user.is_authenticated or source == "scout_personalized"
+            or self.request.session.get("scout_submitted") == hashlib.sha256(self.intent.encode()).hexdigest()
+        )
+        context["preview_waiting"] = context["preview_start"] and not context["preview_auto"]
         context["preview_refresh"] = stale_result
         context["preview_pending"] = self.preview_pending or context["preview_start"]
         if self.preview_pending:
