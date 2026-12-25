@@ -2,7 +2,7 @@ import json
 import os
 from django import forms
 from jobs.services.employer_attribution import HEARD_FROM
-from allauth.account.forms import LoginForm
+from allauth.account.forms import LoginForm, SignupForm
 
 from django_countries.widgets import CountrySelectWidget
 
@@ -29,6 +29,22 @@ class SignInForm(LoginForm):
             "autocapitalize": "none",
             "spellcheck": "false",
         })
+
+
+class GuardedSignupForm(SignupForm):
+    """Email signup that refuses form bots. Each account sends mail to an address nobody has verified."""
+
+    def clean(self):
+        cleaned = super().clean()
+        from allauth.core.context import request
+        from jobs.security import looks_like_form_bot, signup_quota_exceeded
+
+        if self.errors or request is None:
+            return cleaned
+        if looks_like_form_bot(request) or signup_quota_exceeded(request):
+            raise forms.ValidationError(
+                "We couldn't create this account. Continue with Google or LinkedIn, or write to hello@remoteimpact.org.")
+        return cleaned
 
 
 class OnboardingTypeForm(forms.Form):

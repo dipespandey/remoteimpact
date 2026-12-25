@@ -354,11 +354,21 @@ class ScoutPreviewAsyncViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.context["preview_pending"])
-        self.assertContains(response, "Checking the current catalogue")
+        self.assertTrue(response.context["preview_waiting"])
+        self.assertContains(response, "See your matches")
         self.assertContains(response, "Show my matches")
         search.assert_not_called()
         self.assertFalse(ScoutPreviewTask.objects.exists())
         self.assertFalse(ConsumerFunnelEvent.objects.filter(event=ConsumerFunnelEvent.Event.SCOUT_PREVIEWED).exists())
+
+    def test_a_submitted_brief_starts_itself_but_another_link_does_not(self):
+        client = Client()
+        page = client.post(reverse("jobs:job_scout_preview"), {"intent": INTENT}, follow=True)
+        self.assertTrue(page.context["preview_start"])
+        self.assertFalse(page.context["preview_waiting"])
+
+        link = client.get(reverse("jobs:job_scout_preview"), {"intent": INTENT + " Another link.", "source": "job_detail"})
+        self.assertTrue(link.context["preview_waiting"])
 
     def test_page_script_start_queues_one_search_and_the_page_then_polls(self):
         first_client = Client()

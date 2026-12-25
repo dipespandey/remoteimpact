@@ -79,6 +79,8 @@ class ScoutAsyncPreviewBrowserTests(StaticLiveServerTestCase):
                        if route.request.url.startswith(self.live_server_url) else route.abort())
             with page.expect_response(lambda response: "/alerts/preview/start/" in response.url) as started:
                 page.goto(self.live_server_url + "/alerts/preview/?intent=" + brief.replace(" ", "+"))
+                page.mouse.move(100, 200)
+                page.mouse.move(140, 240)
             self.assertEqual(started.value.status, 200)
             status_url = started.value.json()["status_url"]
             self.assertEqual(task_count(), 1)
@@ -184,6 +186,28 @@ class ScoutAsyncPreviewBrowserTests(StaticLiveServerTestCase):
             ConsumerFunnelEvent.objects.filter(event=ConsumerFunnelEvent.Event.SCOUT_PREVIEWED).count(), 1
         )
 
+    def test_an_opened_link_waits_for_a_person_before_searching(self):
+        from playwright.sync_api import expect, sync_playwright
+
+        setup_scout_fixture(self)
+        chrome = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE")
+        if not chrome and Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome").exists():
+            chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, **({"executable_path": chrome} if chrome else {}))
+            page = browser.new_page()
+            page.goto(self.live_server_url + "/alerts/preview/?intent=Remote+Python+engineering+roles+in+Europe&source=job_detail")
+            expect(page.get_by_role("button", name="Show my matches")).to_be_visible()
+            page.wait_for_timeout(1500)
+            self.assertEqual(task_count(), 0, "a visitor who does nothing must not start a paid search")
+            page.mouse.move(120, 200)
+            page.mouse.move(160, 240)
+            expect(page.get_by_role("heading", name="Loading your matches")).to_be_visible()
+            expect(page.locator("#preview-start")).to_be_hidden()
+            page.wait_for_timeout(500)
+            self.assertEqual(task_count(), 1)
+            browser.close()
+
     def test_without_script_the_page_starts_nothing_until_the_button_is_pressed(self):
         from playwright.sync_api import expect, sync_playwright
 
@@ -196,7 +220,7 @@ class ScoutAsyncPreviewBrowserTests(StaticLiveServerTestCase):
             browser = playwright.chromium.launch(headless=True, **({"executable_path": chrome} if chrome else {}))
             page = browser.new_context(java_script_enabled=False).new_page()
             page.goto(self.live_server_url + "/alerts/preview/?intent=" + brief.replace(" ", "+") + "&source=job_detail")
-            expect(page.get_by_role("heading", name="Loading your matches")).to_be_visible()
+            expect(page.get_by_role("heading", name="See your matches")).to_be_visible()
             self.assertEqual(task_count(), 0, "opening the page must not queue a paid search")
 
             page.get_by_role("button", name="Show my matches").click()
